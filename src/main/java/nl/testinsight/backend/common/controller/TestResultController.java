@@ -3,6 +3,7 @@ package nl.testinsight.backend.common.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import nl.testinsight.backend.common.dto.TestDetailDto;
 import nl.testinsight.backend.common.dto.TestOverviewDto;
 import nl.testinsight.backend.common.dto.TestStatusCountDto;
 import nl.testinsight.backend.common.dto.TestStatusTrendDto;
@@ -48,6 +49,18 @@ public class TestResultController {
     public List<TestStatusTrendDto> getStatusTrendResults(){
         return testResultService.getStatusTrendResultsWithExecutionDate();
     }
+
+    @GetMapping("/{testResultId}")
+    @Operation(summary = "Retrieve test details", description = "Retrieves test details by searching for there id.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Test status trends successfully retrieved"), // Handled by Spring Boot
+            @ApiResponse(responseCode = "406", description = "Not acceptable media type"), // Handled by Spring Boot
+            @ApiResponse(responseCode = "500", description = "Internal server error") // Handled by Spring Boot
+    })
+    public TestDetailDto getTestDetailsById(@PathVariable Long testResultId){
+        return testResultService.getTestDetailsById(testResultId);
+    }
+
     @GetMapping("/testOverview")
     @Operation(summary = "Retrieve test results", description = "Retrieves the latest test results for each test case.")
     @ApiResponses({

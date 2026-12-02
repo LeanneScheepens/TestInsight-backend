@@ -1,5 +1,6 @@
 package nl.testinsight.backend.common.repository;
 
+import nl.testinsight.backend.common.dto.TestDetailDto;
 import nl.testinsight.backend.common.dto.TestOverviewDto;
 import nl.testinsight.backend.common.dto.TestStatusCountDto;
 import nl.testinsight.backend.common.dto.TestStatusTrendDto;
@@ -64,6 +65,27 @@ public interface TestResultRepository extends JpaRepository<TestResultEntity, Lo
                 
         """, nativeQuery = true)
     List<TestStatusTrendDto> findTestStatusTrend();
+
+    @Query (value = """
+            SELECT 
+            testCase.name AS "testName",
+            testResult.status AS "status",
+            testResult.error_Message AS "errorMessage",
+            testResult.failed_step AS "failedStep",
+            testResult.executed_at AS "executedAt",
+            application.name AS "application",
+            testCase.source_type AS "sourceType"
+            FROM test_result testResult
+            JOIN test_case testCase
+                ON testResult.test_case_id = testCase.id
+            JOIN application application 
+                ON testCase.application_id = application.id
+            WHERE testResult.id = :testResultId 
+            """, nativeQuery = true)
+    Optional<TestDetailDto> findDetailsById(
+            @Param("testResultId") Long testResultId
+    );
+
     @Query (value = """
              WITH ranked_results AS(
              SELECT testResult.*,

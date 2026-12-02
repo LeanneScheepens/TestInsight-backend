@@ -80,6 +80,14 @@ public class TestResultService {
     public List<TestStatusTrendDto> getStatusTrendResultsWithExecutionDate(){
         return testResultRepository.findTestStatusTrend();
     }
+
+    public TestDetailDto getTestDetailsById(Long testResultId) {
+        return testResultRepository.findDetailsById(testResultId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Test result not found"
+                ));
+    }
     public List<TestOverviewDto> getLatestTestResultsWithHistory(){
         return testResultRepository.findLatestTestResultsWithHistory();
     }
