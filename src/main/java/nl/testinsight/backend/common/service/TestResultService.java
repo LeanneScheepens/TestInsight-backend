@@ -1,16 +1,16 @@
 package nl.testinsight.backend.common.service;
 
 import jakarta.transaction.Transactional;
-import nl.testinsight.backend.common.dto.TestDataDto;
-import nl.testinsight.backend.common.dto.TestStatusCountDto;
-import nl.testinsight.backend.common.dto.TestStatusTrendDto;
+import nl.testinsight.backend.common.dto.*;
 import nl.testinsight.backend.common.entity.ApplicationEntity;
 import nl.testinsight.backend.common.entity.TestCaseEntity;
 import nl.testinsight.backend.common.entity.TestRawDataEntity;
 import nl.testinsight.backend.common.entity.TestResultEntity;
 import nl.testinsight.backend.common.mapper.TestResultMapper;
 import nl.testinsight.backend.common.repository.TestResultRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
@@ -79,5 +79,16 @@ public class TestResultService {
 
     public List<TestStatusTrendDto> getStatusTrendResultsWithExecutionDate(){
         return testResultRepository.findTestStatusTrend();
+    }
+
+    public TestDetailDto getTestDetailsById(Long testResultId) {
+        return testResultRepository.findDetailsById(testResultId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Test result not found"
+                ));
+    }
+    public List<TestOverviewDto> getLatestTestResultsWithHistory(){
+        return testResultRepository.findLatestTestResultsWithHistory();
     }
 }
