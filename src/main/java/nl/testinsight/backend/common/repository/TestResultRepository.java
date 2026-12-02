@@ -1,13 +1,16 @@
 package nl.testinsight.backend.common.repository;
 
+import nl.testinsight.backend.common.dto.TestOverviewDto;
 import nl.testinsight.backend.common.dto.TestStatusCountDto;
 import nl.testinsight.backend.common.dto.TestStatusTrendDto;
 import nl.testinsight.backend.common.entity.TestResultEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface TestResultRepository extends JpaRepository<TestResultEntity, Long> {
@@ -61,4 +64,35 @@ public interface TestResultRepository extends JpaRepository<TestResultEntity, Lo
                 
         """, nativeQuery = true)
     List<TestStatusTrendDto> findTestStatusTrend();
+    @Query (value = """
+             WITH ranked_results AS(
+             SELECT testResult.*,
+             ROW_NUMBER() OVER(
+             PARTITION BY testResult.test_case_id
+             ORDER BY testResult.executed_at DESC, testResult.id DESC
+             ) AS rowNumber,
+             COUNT(*) FILTER (
+                WHERE testResult.status <> 'PASSED'
+                ) OVER (
+                    PARTITION BY testResult.test_case_id
+                    ) AS not_passed_count,
+             COUNT(*) OVER (
+                PARTITION BY testResult.test_case_id
+                ) AS total_count
+             FROM test_result testResult)
+             SELECT
+                testCase.name AS "testName",
+                application.name AS "application",
+                rankedResults.status AS "status",
+                rankedResults.executed_at AS "executedAt",
+                testCase.source_type AS "sourceType",
+                rankedResults.not_passed_count AS "notPassedCount",
+                rankedResults.total_count AS "totalCount"
+             FROM ranked_results rankedResults 
+             JOIN test_case testCase ON rankedResults.test_case_id = testCase.id
+             JOIN application application ON testCase.application_id = application.id
+             WHERE rankedResults.rowNumber = 1 ORDER BY rankedResults.executed_at DESC
+            """, nativeQuery = true)
+              List<TestOverviewDto> findLatestTestResultsWithHistory();
+
 }

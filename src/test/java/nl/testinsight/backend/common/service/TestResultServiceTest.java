@@ -1,6 +1,7 @@
 package nl.testinsight.backend.common.service;
 
 import nl.testinsight.backend.common.dto.TestDataDto;
+import nl.testinsight.backend.common.dto.TestOverviewDto;
 import nl.testinsight.backend.common.dto.TestStatusCountDto;
 import nl.testinsight.backend.common.entity.ApplicationEntity;
 import nl.testinsight.backend.common.entity.TestCaseEntity;
@@ -362,5 +363,64 @@ class TestResultServiceTest {
 
         verify(testResultRepository, times(1))
                 .findTestStatusTrend();
+    }
+    @Test
+    void shouldReturnLatestTestResultsWithHistory() {
+        // Arrange
+        TestOverviewDto testResult1 = mock(TestOverviewDto.class);
+        TestOverviewDto testResult2 = mock(TestOverviewDto.class);
+        TestOverviewDto testResult3 = mock(TestOverviewDto.class);
+
+        List<TestOverviewDto> expectedResults = List.of(
+                testResult1,
+                testResult2,
+                testResult3
+        );
+
+        when(testResultRepository.findLatestTestResultsWithHistory())
+                .thenReturn(expectedResults);
+
+        // Act
+        List<TestOverviewDto> actualResults =
+                testResultService.getLatestTestResultsWithHistory();
+
+        // Assert
+        assertEquals(expectedResults, actualResults);
+
+        verify(testResultRepository, times(1))
+                .findLatestTestResultsWithHistory();
+    }
+    @Test
+    void shouldReturnEmptyListWhenNoTestOverviewResultsExist() {
+        // Arrange
+        when(testResultRepository.findLatestTestResultsWithHistory())
+                .thenReturn(List.of());
+
+        // Act
+        List<TestOverviewDto> actualResults =
+                testResultService.getLatestTestResultsWithHistory();
+
+        // Assert
+        assertTrue(actualResults.isEmpty());
+
+        verify(testResultRepository, times(1))
+                .findLatestTestResultsWithHistory();
+    }
+    @Test
+    void shouldPropagateExceptionWhenTestOverviewRepositoryFails() {
+        // Arrange
+        when(testResultRepository.findLatestTestResultsWithHistory())
+                .thenThrow(new DataAccessResourceFailureException(
+                        "Database connection failed"
+                ));
+
+        // Act & Assert
+        assertThrows(
+                DataAccessResourceFailureException.class,
+                () -> testResultService.getLatestTestResultsWithHistory()
+        );
+
+        verify(testResultRepository, times(1))
+                .findLatestTestResultsWithHistory();
     }
 }
