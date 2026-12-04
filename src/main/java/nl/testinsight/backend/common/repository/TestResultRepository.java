@@ -1,9 +1,6 @@
 package nl.testinsight.backend.common.repository;
 
-import nl.testinsight.backend.common.dto.TestDetailDto;
-import nl.testinsight.backend.common.dto.TestOverviewDto;
-import nl.testinsight.backend.common.dto.TestStatusCountDto;
-import nl.testinsight.backend.common.dto.TestStatusTrendDto;
+import nl.testinsight.backend.common.dto.*;
 import nl.testinsight.backend.common.entity.TestResultEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -19,17 +16,21 @@ public interface TestResultRepository extends JpaRepository<TestResultEntity, Lo
     @Query(value = """
             SELECT status, COUNT(*) AS count
             FROM (
-                SELECT test_result.*,
+                SELECT testResult.status,
                        ROW_NUMBER() OVER(
                           PARTITION BY test_case_id
-                          ORDER BY executed_at DESC, id DESC
+                          ORDER BY executed_at DESC, testResult.id DESC
                        ) AS row_number
-                   FROM public.test_result
+                   FROM public.test_result testResult
+                       JOIN public.test_case testCase
+                       ON testResult.test_case_id = testCase.id
+                   WHERE (CAST(:applicationId AS bigint) IS NULL
+                       OR testCase.application_id = :applicationId)
                 ) AS ranked_test_results
                 WHERE row_number = 1
                 GROUP BY status;
     """, nativeQuery = true)
-    List<TestStatusCountDto> countLatestTestResultsWithStatus();
+    List<TestStatusCountDto> countLatestTestResultsWithStatus(@Param("applicationId") Long applicationId);
 
     @Query(value = """
         WITH days AS (
@@ -52,6 +53,12 @@ public interface TestResultRepository extends JpaRepository<TestResultEntity, Lo
             FROM days
             JOIN public.test_result
                 ON test_result.executed_at < days.day + interval '1 day'
+            JOIN public.test_case testCase
+                    ON testCase.id = test_result.test_case_id
+                    WHERE(
+                        CAST(:applicationId AS bigint) IS NULL
+                        OR testCase.application_id = :applicationId
+                            )
         )
             SELECT
             status,
@@ -64,7 +71,7 @@ public interface TestResultRepository extends JpaRepository<TestResultEntity, Lo
             ORDER BY day ASC, status ASC
                 
         """, nativeQuery = true)
-    List<TestStatusTrendDto> findTestStatusTrend();
+    List<TestStatusTrendDto> findTestStatusTrend(@Param("applicationId") Long applicationId);
 
     @Query (value = """
             SELECT 
@@ -113,8 +120,21 @@ public interface TestResultRepository extends JpaRepository<TestResultEntity, Lo
              FROM ranked_results rankedResults 
              JOIN test_case testCase ON rankedResults.test_case_id = testCase.id
              JOIN application application ON testCase.application_id = application.id
-             WHERE rankedResults.rowNumber = 1 ORDER BY rankedResults.executed_at DESC
+             WHERE rankedResults.rowNumber = 1 
+                AND (CAST(:applicationId AS bigint) IS NULL
+                    OR testCase.application_id = :applicationId)
+             ORDER BY rankedResults.executed_at DESC
             """, nativeQuery = true)
-              List<TestOverviewDto> findLatestTestResultsWithHistory();
+              List<TestOverviewDto> findLatestTestResultsWithHistory(@Param("applicationId") Long applicationId);
 
+
+    @Query
+    (value = """
+            SELECT DISTINCT application.id, application.name
+            FROM application application
+            JOIN test_case testCase ON application.id = testCase.application_id
+            JOIN test_result testResult ON testCase.id = testResult.test_case_id
+            ORDER BY application.name
+            """, nativeQuery = true)
+    List<ApplicationDto> findAllApplications();
 }

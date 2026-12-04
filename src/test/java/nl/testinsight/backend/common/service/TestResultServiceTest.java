@@ -256,32 +256,32 @@ class TestResultServiceTest {
                 new TestStatusCountDto("FAILED", 5),
                 new TestStatusCountDto("SKIPPED", 1)
         );
-        when(testResultRepository.countLatestTestResultsWithStatus()).thenReturn(expectedResults);
+        when(testResultRepository.countLatestTestResultsWithStatus(null)).thenReturn(expectedResults);
 
         // Act
-        List<TestStatusCountDto> acttualResults = testResultService.getLatestTestResultsWithStatus();
+        List<TestStatusCountDto> acttualResults = testResultService.getLatestTestResultsWithStatus(null);
 
         // Assert
         assertEquals(expectedResults, acttualResults);
-        verify(testResultRepository, times(1)).countLatestTestResultsWithStatus();
+        verify(testResultRepository, times(1)).countLatestTestResultsWithStatus(null);
     }
     @Test
     void shouldReturnEmptyListWhenNoTestResultsExist() {
         // Arrange
-        when(testResultRepository.countLatestTestResultsWithStatus()).thenReturn(List.of());
+        when(testResultRepository.countLatestTestResultsWithStatus(null)).thenReturn(List.of());
 
         // Act
-        List<TestStatusCountDto> actualResults = testResultService.getLatestTestResultsWithStatus();
+        List<TestStatusCountDto> actualResults = testResultService.getLatestTestResultsWithStatus(null);
 
         // Assert
         assertTrue(actualResults.isEmpty());
 
-        verify(testResultRepository, times(1)).countLatestTestResultsWithStatus();
+        verify(testResultRepository, times(1)).countLatestTestResultsWithStatus(null);
     }
     @Test
     void shouldPropagateExceptionWhenRepositoryFails() {
         // Arrange
-        when(testResultRepository.countLatestTestResultsWithStatus())
+        when(testResultRepository.countLatestTestResultsWithStatus(null))
                 .thenThrow(new DataAccessResourceFailureException(
                         "Database connection failed"
                 ));
@@ -289,11 +289,11 @@ class TestResultServiceTest {
         // Act & Assert
         assertThrows(
                 DataAccessResourceFailureException.class,
-                () -> testResultService.getLatestTestResultsWithStatus()
+                () -> testResultService.getLatestTestResultsWithStatus(null)
         );
 
         verify(testResultRepository, times(1))
-                .countLatestTestResultsWithStatus();
+                .countLatestTestResultsWithStatus(null);
     }
 
     @Test
@@ -317,39 +317,39 @@ class TestResultServiceTest {
                 )
         );
 
-        when(testResultRepository.findTestStatusTrend())
+        when(testResultRepository.findTestStatusTrend(null))
                 .thenReturn(expectedResults);
 
         // Act
         List<TestStatusTrendDto> actualResults =
-                testResultService.getStatusTrendResultsWithExecutionDate();
+                testResultService.getStatusTrendResultsWithExecutionDate(null);
 
         // Assert
         assertEquals(expectedResults, actualResults);
 
         verify(testResultRepository, times(1))
-                .findTestStatusTrend();
+                .findTestStatusTrend(null);
     }
     @Test
     void shouldReturnEmptyListWhenNoStatusTrendResultsExist() {
         // Arrange
-        when(testResultRepository.findTestStatusTrend())
+        when(testResultRepository.findTestStatusTrend(null))
                 .thenReturn(List.of());
 
         // Act
         List<TestStatusTrendDto> actualResults =
-                testResultService.getStatusTrendResultsWithExecutionDate();
+                testResultService.getStatusTrendResultsWithExecutionDate(null);
 
         // Assert
         assertTrue(actualResults.isEmpty());
 
         verify(testResultRepository, times(1))
-                .findTestStatusTrend();
+                .findTestStatusTrend(null);
     }
     @Test
     void shouldPropagateExceptionWhenStatusTrendRepositoryFails() {
         // Arrange
-        when(testResultRepository.findTestStatusTrend())
+        when(testResultRepository.findTestStatusTrend(null))
                 .thenThrow(new DataAccessResourceFailureException(
                         "Database connection failed"
                 ));
@@ -358,11 +358,11 @@ class TestResultServiceTest {
         assertThrows(
                 DataAccessResourceFailureException.class,
                 () -> testResultService
-                        .getStatusTrendResultsWithExecutionDate()
+                        .getStatusTrendResultsWithExecutionDate(null)
         );
 
         verify(testResultRepository, times(1))
-                .findTestStatusTrend();
+                .findTestStatusTrend(null);
     }
     @Test
     void shouldReturnLatestTestResultsWithHistory() {
@@ -377,39 +377,39 @@ class TestResultServiceTest {
                 testResult3
         );
 
-        when(testResultRepository.findLatestTestResultsWithHistory())
+        when(testResultRepository.findLatestTestResultsWithHistory(null))
                 .thenReturn(expectedResults);
 
         // Act
         List<TestOverviewDto> actualResults =
-                testResultService.getLatestTestResultsWithHistory();
+                testResultService.getLatestTestResultsWithHistory(null);
 
         // Assert
         assertEquals(expectedResults, actualResults);
 
         verify(testResultRepository, times(1))
-                .findLatestTestResultsWithHistory();
+                .findLatestTestResultsWithHistory(null);
     }
     @Test
     void shouldReturnEmptyListWhenNoTestOverviewResultsExist() {
         // Arrange
-        when(testResultRepository.findLatestTestResultsWithHistory())
+        when(testResultRepository.findLatestTestResultsWithHistory(null))
                 .thenReturn(List.of());
 
         // Act
         List<TestOverviewDto> actualResults =
-                testResultService.getLatestTestResultsWithHistory();
+                testResultService.getLatestTestResultsWithHistory(null);
 
         // Assert
         assertTrue(actualResults.isEmpty());
 
         verify(testResultRepository, times(1))
-                .findLatestTestResultsWithHistory();
+                .findLatestTestResultsWithHistory(null);
     }
     @Test
     void shouldPropagateExceptionWhenTestOverviewRepositoryFails() {
         // Arrange
-        when(testResultRepository.findLatestTestResultsWithHistory())
+        when(testResultRepository.findLatestTestResultsWithHistory(null))
                 .thenThrow(new DataAccessResourceFailureException(
                         "Database connection failed"
                 ));
@@ -417,10 +417,10 @@ class TestResultServiceTest {
         // Act & Assert
         assertThrows(
                 DataAccessResourceFailureException.class,
-                () -> testResultService.getLatestTestResultsWithHistory()
+                () -> testResultService.getLatestTestResultsWithHistory(null)
         );
 
         verify(testResultRepository, times(1))
-                .findLatestTestResultsWithHistory();
+                .findLatestTestResultsWithHistory(null);
     }
 }

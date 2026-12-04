@@ -3,15 +3,10 @@ package nl.testinsight.backend.common.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import nl.testinsight.backend.common.dto.TestDetailDto;
-import nl.testinsight.backend.common.dto.TestOverviewDto;
-import nl.testinsight.backend.common.dto.TestStatusCountDto;
-import nl.testinsight.backend.common.dto.TestStatusTrendDto;
+import nl.testinsight.backend.common.dto.*;
 import nl.testinsight.backend.common.service.TestResultService;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+
 
 import java.util.List;
 
@@ -33,8 +28,8 @@ public class TestResultController {
             @ApiResponse(responseCode = "406", description = "Not acceptable media type"), // Handled by Spring Boot
             @ApiResponse(responseCode = "500", description = "Internal server error") // Handled by Spring Boot
     })
-    public List<TestStatusCountDto> getLatestTestResultsStatus(){
-        return testResultService.getLatestTestResultsWithStatus();
+    public List<TestStatusCountDto> getLatestTestResultsStatus(@RequestParam(name = "applicationId", required = false) Long applicationId) {
+        return testResultService.getLatestTestResultsWithStatus(applicationId);
     }
 
     @GetMapping("/statusTrend")
@@ -46,8 +41,8 @@ public class TestResultController {
             @ApiResponse(responseCode = "406", description = "Not acceptable media type"), // Handled by Spring Boot
             @ApiResponse(responseCode = "500", description = "Internal server error") // Handled by Spring Boot
     })
-    public List<TestStatusTrendDto> getStatusTrendResults(){
-        return testResultService.getStatusTrendResultsWithExecutionDate();
+    public List<TestStatusTrendDto> getStatusTrendResults(@RequestParam (name = "applicationId", required = false) Long applicationId){
+        return testResultService.getStatusTrendResultsWithExecutionDate(applicationId);
     }
 
     @GetMapping("/{testResultId}")
@@ -57,7 +52,8 @@ public class TestResultController {
             @ApiResponse(responseCode = "406", description = "Not acceptable media type"), // Handled by Spring Boot
             @ApiResponse(responseCode = "500", description = "Internal server error") // Handled by Spring Boot
     })
-    public TestDetailDto getTestDetailsById(@PathVariable Long testResultId){
+    public TestDetailDto getTestDetailsById(@PathVariable Long testResultId)
+    {
         return testResultService.getTestDetailsById(testResultId);
     }
 
@@ -68,7 +64,19 @@ public class TestResultController {
             @ApiResponse(responseCode = "406", description = "Not acceptable media type"), // Handled by Spring Boot
             @ApiResponse(responseCode = "500", description = "Internal server error") // Handled by Spring Boot
     })
-    public List<TestOverviewDto> getLatestTestResults(){
-        return testResultService.getLatestTestResultsWithHistory();
+    public List<TestOverviewDto> getLatestTestResults(@RequestParam(name = "applicationId", required = false) Long applicationId)
+    {
+        return testResultService.getLatestTestResultsWithHistory(applicationId);
+    }
+
+    @GetMapping("/applications")
+    @Operation(summary = "Retrieve all applications", description = "Retrieves all applications that have test results.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Applications successfully retrieved"), // Handled by Spring Boot
+            @ApiResponse(responseCode = "406", description = "Not acceptable media type"), // Handled by Spring Boot
+            @ApiResponse(responseCode = "500", description = "Internal server error") // Handled by Spring Boot
+    })
+    public List<ApplicationDto> getAllApplications() {
+        return testResultService.getAllApplications();
     }
 }
