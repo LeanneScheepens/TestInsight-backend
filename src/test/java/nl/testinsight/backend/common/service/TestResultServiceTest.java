@@ -18,6 +18,7 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import nl.testinsight.backend.common.dto.TestStatusTrendDto;
+import nl.testinsight.backend.common.dto.ApplicationDto;
 import java.time.LocalDate;
 
 import java.util.List;
@@ -40,6 +41,7 @@ class TestResultServiceTest {
     private RawDataService rawDataService;
     @Mock
     private TestCaseService testCaseService;
+
     @InjectMocks
     private TestResultService testResultService;
 
@@ -422,5 +424,52 @@ class TestResultServiceTest {
 
         verify(testResultRepository, times(1))
                 .findLatestTestResultsWithHistory(null);
+    }
+    @Test
+    void shouldReturnAllApplications() {
+        // Arrange
+        ApplicationDto application1 = mock(ApplicationDto.class);
+        ApplicationDto application2 = mock(ApplicationDto.class);
+        List<ApplicationDto> expectedApplications = List.of(application1, application2);
+
+        when(testResultRepository.findAllApplications())
+                .thenReturn(expectedApplications);
+
+        // Act
+        List<ApplicationDto> actualApplications = testResultService.getAllApplications();
+
+        // Assert
+        assertEquals(expectedApplications, actualApplications);
+        verify(testResultRepository).findAllApplications();
+    }
+
+    @Test
+    void shouldReturnEmptyListWhenNoApplicationsAreFound() {
+        // Arrange
+        when(testResultRepository.findAllApplications())
+                .thenReturn(List.of());
+
+        // Act
+        List<ApplicationDto> actualApplications = testResultService.getAllApplications();
+
+        // Assert
+        assertTrue(actualApplications.isEmpty());
+        verify(testResultRepository).findAllApplications();
+    }
+
+    @Test
+    void shouldPropagateExceptionWhenApplicationQueryFails() {
+        // Arrange
+        when(testResultRepository.findAllApplications())
+                .thenThrow(new DataAccessResourceFailureException(
+                        "Database connection failed"
+                ));
+
+        // Act & Assert
+        assertThrows(
+                DataAccessResourceFailureException.class,
+                () -> testResultService.getAllApplications()
+        );
+        verify(testResultRepository).findAllApplications();
     }
 }
