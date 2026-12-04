@@ -73,12 +73,12 @@ public class TestResultService {
         return runId;
     }
 
-    public List<TestStatusCountDto> getLatestTestResultsWithStatus() {
-        return testResultRepository.countLatestTestResultsWithStatus();
+    public List<TestStatusCountDto> getLatestTestResultsWithStatus(Long applicationId) {
+        return testResultRepository.countLatestTestResultsWithStatus(applicationId);
     }
 
-    public List<TestStatusTrendDto> getStatusTrendResultsWithExecutionDate(){
-        return testResultRepository.findTestStatusTrend();
+    public List<TestStatusTrendDto> getStatusTrendResultsWithExecutionDate(Long applicationId) {
+        return testResultRepository.findTestStatusTrend(applicationId);
     }
 
     public TestDetailDto getTestDetailsById(Long testResultId) {
@@ -88,7 +88,10 @@ public class TestResultService {
                         "Test result not found"
                 ));
     }
-    public List<TestOverviewDto> getLatestTestResultsWithHistory(){
-        return testResultRepository.findLatestTestResultsWithHistory();
+    public List<TestOverviewDto> getLatestTestResultsWithHistory(Long applicationId) {
+        return testResultRepository.findLatestTestResultsWithHistory(applicationId);
+    }
+    public List<ApplicationDto> getAllApplications() {
+        return testResultRepository.findAllApplications();
     }
 }
