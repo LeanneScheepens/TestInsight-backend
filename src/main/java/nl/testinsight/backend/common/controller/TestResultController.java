@@ -5,9 +5,11 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import nl.testinsight.backend.common.dto.*;
 import nl.testinsight.backend.common.service.TestResultService;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -28,8 +30,14 @@ public class TestResultController {
             @ApiResponse(responseCode = "406", description = "Not acceptable media type"), // Handled by Spring Boot
             @ApiResponse(responseCode = "500", description = "Internal server error") // Handled by Spring Boot
     })
-    public List<TestStatusCountDto> getLatestTestResultsStatus(@RequestParam(name = "applicationId", required = false) Long applicationId) {
-        return testResultService.getLatestTestResultsWithStatus(applicationId);
+    public List<TestStatusCountDto> getLatestTestResultsStatus(
+            @RequestParam(name = "applicationId", required = false) Long applicationId,
+            @RequestParam ( name = "from", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(name = "to", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to)
+    {
+        return testResultService.getLatestTestResultsWithStatus(applicationId, from, to);
     }
 
     @GetMapping("/statusTrend")
@@ -41,8 +49,14 @@ public class TestResultController {
             @ApiResponse(responseCode = "406", description = "Not acceptable media type"), // Handled by Spring Boot
             @ApiResponse(responseCode = "500", description = "Internal server error") // Handled by Spring Boot
     })
-    public List<TestStatusTrendDto> getStatusTrendResults(@RequestParam (name = "applicationId", required = false) Long applicationId){
-        return testResultService.getStatusTrendResultsWithExecutionDate(applicationId);
+    public List<TestStatusTrendDto> getStatusTrendResults(
+            @RequestParam (name = "applicationId", required = false) Long applicationId,
+            @RequestParam ( name = "from", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(name = "to", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to)
+    {
+        return testResultService.getStatusTrendResultsWithExecutionDate(applicationId, from, to);
     }
 
     @GetMapping("/{testResultId}")
@@ -64,9 +78,14 @@ public class TestResultController {
             @ApiResponse(responseCode = "406", description = "Not acceptable media type"), // Handled by Spring Boot
             @ApiResponse(responseCode = "500", description = "Internal server error") // Handled by Spring Boot
     })
-    public List<TestOverviewDto> getLatestTestResults(@RequestParam(name = "applicationId", required = false) Long applicationId)
+    public List<TestOverviewDto> getLatestTestResults(
+            @RequestParam(name = "applicationId", required = false) Long applicationId,
+            @RequestParam ( name = "from", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(name = "to", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to)
     {
-        return testResultService.getLatestTestResultsWithHistory(applicationId);
+        return testResultService.getLatestTestResultsWithHistory(applicationId, from, to);
     }
 
     @GetMapping("/applications")
@@ -76,7 +95,19 @@ public class TestResultController {
             @ApiResponse(responseCode = "406", description = "Not acceptable media type"), // Handled by Spring Boot
             @ApiResponse(responseCode = "500", description = "Internal server error") // Handled by Spring Boot
     })
-    public List<ApplicationDto> getAllApplications() {
+    public List<ApplicationDisplayerDto> getAllApplications() {
         return testResultService.getAllApplications();
+    }
+
+    @GetMapping("/dateRange")
+    @Operation(summary = "Retrieve date range of test results", description = "Retrieves the minimum and maximum execution dates of test results for a given application.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Date range successfully retrieved"), // Handled by Spring Boot
+            @ApiResponse(responseCode = "406", description = "Not acceptable media type"), // Handled by Spring Boot
+            @ApiResponse(responseCode = "500", description = "Internal server error") // Handled by Spring Boot
+    })
+    public TestResultDateRangeDto findDateRange(
+            @RequestParam(name = "applicationId", required = false) Long applicationId) {
+        return testResultService.findDateRange(applicationId);
     }
 }

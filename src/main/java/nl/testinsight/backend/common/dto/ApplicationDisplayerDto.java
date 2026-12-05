@@ -1,5 +1,5 @@
 package nl.testinsight.backend.common.dto;
 
-public record ApplicationDto (
+public record ApplicationDisplayerDto(
         Integer id, String name
 ) {}
