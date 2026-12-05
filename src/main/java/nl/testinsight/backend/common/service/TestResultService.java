@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -73,12 +74,12 @@ public class TestResultService {
         return runId;
     }
 
-    public List<TestStatusCountDto> getLatestTestResultsWithStatus(Long applicationId) {
-        return testResultRepository.countLatestTestResultsWithStatus(applicationId);
+    public List<TestStatusCountDto> getLatestTestResultsWithStatus(Long applicationId, LocalDate from, LocalDate to) {
+        return testResultRepository.countLatestTestResultsWithStatus(applicationId, from, to);
     }
 
-    public List<TestStatusTrendDto> getStatusTrendResultsWithExecutionDate(Long applicationId) {
-        return testResultRepository.findTestStatusTrend(applicationId);
+    public List<TestStatusTrendDto> getStatusTrendResultsWithExecutionDate(Long applicationId, LocalDate from, LocalDate to) {
+        return testResultRepository.findTestStatusTrend(applicationId, from, to);
     }
 
     public TestDetailDto getTestDetailsById(Long testResultId) {
@@ -88,10 +89,14 @@ public class TestResultService {
                         "Test result not found"
                 ));
     }
-    public List<TestOverviewDto> getLatestTestResultsWithHistory(Long applicationId) {
-        return testResultRepository.findLatestTestResultsWithHistory(applicationId);
+    public List<TestOverviewDto> getLatestTestResultsWithHistory(Long applicationId, LocalDate from, LocalDate to) {
+        return testResultRepository.findLatestTestResultsWithHistory(applicationId, from, to);
     }
-    public List<ApplicationDto> getAllApplications() {
+    public List<ApplicationDisplayerDto> getAllApplications() {
         return testResultRepository.findAllApplications();
+    }
+
+    public TestResultDateRangeDto findDateRange(Long applicationId) {
+        return testResultRepository.findDateRange(applicationId);
     }
 }
