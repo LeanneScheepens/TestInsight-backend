@@ -1,7 +1,7 @@
 package nl.testinsight.backend.common.service;
 
-import nl.testinsight.backend.common.dto.TestDataDto;
-import nl.testinsight.backend.common.dto.TestStatusCountDto;
+
+import nl.testinsight.backend.common.dto.*;
 import nl.testinsight.backend.common.entity.ApplicationEntity;
 import nl.testinsight.backend.common.entity.TestCaseEntity;
 import nl.testinsight.backend.common.entity.TestRawDataEntity;
@@ -16,6 +16,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataAccessResourceFailureException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+
+import java.time.LocalDate;
 
 import java.util.List;
 import java.util.UUID;
@@ -37,6 +39,7 @@ class TestResultServiceTest {
     private RawDataService rawDataService;
     @Mock
     private TestCaseService testCaseService;
+
     @InjectMocks
     private TestResultService testResultService;
 
@@ -253,32 +256,32 @@ class TestResultServiceTest {
                 new TestStatusCountDto("FAILED", 5),
                 new TestStatusCountDto("SKIPPED", 1)
         );
-        when(testResultRepository.findLatestTestResultsWithStatus()).thenReturn(expectedResults);
+        when(testResultRepository.countLatestTestResultsWithStatus(null, null, null)).thenReturn(expectedResults);
 
         // Act
-        List<TestStatusCountDto> acttualResults = testResultService.getLatestTestResultsWithStatus();
+        List<TestStatusCountDto> acttualResults = testResultService.getLatestTestResultsWithStatus(null, null, null);
 
         // Assert
         assertEquals(expectedResults, acttualResults);
-        verify(testResultRepository, times(1)).findLatestTestResultsWithStatus();
+        verify(testResultRepository, times(1)).countLatestTestResultsWithStatus(null, null, null);
     }
     @Test
     void shouldReturnEmptyListWhenNoTestResultsExist() {
         // Arrange
-        when(testResultRepository.findLatestTestResultsWithStatus()).thenReturn(List.of());
+        when(testResultRepository.countLatestTestResultsWithStatus(null, null, null)).thenReturn(List.of());
 
         // Act
-        List<TestStatusCountDto> actualResults = testResultService.getLatestTestResultsWithStatus();
+        List<TestStatusCountDto> actualResults = testResultService.getLatestTestResultsWithStatus(null, null, null);
 
         // Assert
         assertTrue(actualResults.isEmpty());
 
-        verify(testResultRepository, times(1)).findLatestTestResultsWithStatus();
+        verify(testResultRepository, times(1)).countLatestTestResultsWithStatus(null, null  , null);
     }
     @Test
     void shouldPropagateExceptionWhenRepositoryFails() {
         // Arrange
-        when(testResultRepository.findLatestTestResultsWithStatus())
+        when(testResultRepository.countLatestTestResultsWithStatus(null, null, null))
                 .thenThrow(new DataAccessResourceFailureException(
                         "Database connection failed"
                 ));
@@ -286,11 +289,238 @@ class TestResultServiceTest {
         // Act & Assert
         assertThrows(
                 DataAccessResourceFailureException.class,
-                () -> testResultService.getLatestTestResultsWithStatus()
+                () -> testResultService.getLatestTestResultsWithStatus(null, null, null)
         );
 
         verify(testResultRepository, times(1))
-                .findLatestTestResultsWithStatus();
+                .countLatestTestResultsWithStatus(null, null, null);
     }
 
+    @Test
+    void shouldReturnStatusTrendResultsWithExecutionDate() {
+        // Arrange
+        List<TestStatusTrendDto> expectedResults = List.of(
+                new TestStatusTrendDto(
+                        "PASSED", 15, LocalDate.of(2026, 11, 13)
+                ),
+                new TestStatusTrendDto(
+                        "FAILED", 5, LocalDate.of(2026, 11, 13)
+                ),
+                new TestStatusTrendDto(
+                        "PASSED", 18, LocalDate.of(2026, 11, 14)
+                ),
+                new TestStatusTrendDto(
+                        "FAILED", 2, LocalDate.of(2026, 11, 14)
+                ),
+                new TestStatusTrendDto(
+                        "SKIPPED", 1, LocalDate.of(2026, 11, 14)
+                )
+        );
+
+        when(testResultRepository.findTestStatusTrend(null, null, null))
+                .thenReturn(expectedResults);
+
+        // Act
+        List<TestStatusTrendDto> actualResults =
+                testResultService.getStatusTrendResultsWithExecutionDate(null, null, null);
+
+        // Assert
+        assertEquals(expectedResults, actualResults);
+
+        verify(testResultRepository, times(1))
+                .findTestStatusTrend(null,  null, null);
+    }
+    @Test
+    void shouldReturnEmptyListWhenNoStatusTrendResultsExist() {
+        // Arrange
+        when(testResultRepository.findTestStatusTrend(null, null, null))
+                .thenReturn(List.of());
+
+        // Act
+        List<TestStatusTrendDto> actualResults =
+                testResultService.getStatusTrendResultsWithExecutionDate(null, null, null);
+
+        // Assert
+        assertTrue(actualResults.isEmpty());
+
+        verify(testResultRepository, times(1))
+                .findTestStatusTrend(null, null, null);
+    }
+    @Test
+    void shouldPropagateExceptionWhenStatusTrendRepositoryFails() {
+        // Arrange
+        when(testResultRepository.findTestStatusTrend(null, null, null))
+                .thenThrow(new DataAccessResourceFailureException(
+                        "Database connection failed"
+                ));
+
+        // Act & Assert
+        assertThrows(
+                DataAccessResourceFailureException.class,
+                () -> testResultService
+                        .getStatusTrendResultsWithExecutionDate(null, null, null)
+        );
+
+        verify(testResultRepository, times(1))
+                .findTestStatusTrend(null, null, null);
+    }
+    @Test
+    void shouldReturnLatestTestResultsWithHistory() {
+        // Arrange
+        TestOverviewDto testResult1 = mock(TestOverviewDto.class);
+        TestOverviewDto testResult2 = mock(TestOverviewDto.class);
+        TestOverviewDto testResult3 = mock(TestOverviewDto.class);
+
+        List<TestOverviewDto> expectedResults = List.of(
+                testResult1,
+                testResult2,
+                testResult3
+        );
+
+        when(testResultRepository.findLatestTestResultsWithHistory(null, null, null))
+                .thenReturn(expectedResults);
+
+        // Act
+        List<TestOverviewDto> actualResults =
+                testResultService.getLatestTestResultsWithHistory(null, null, null);
+
+        // Assert
+        assertEquals(expectedResults, actualResults);
+
+        verify(testResultRepository, times(1))
+                .findLatestTestResultsWithHistory(null, null, null);
+    }
+    @Test
+    void shouldReturnEmptyListWhenNoTestOverviewResultsExist() {
+        // Arrange
+        when(testResultRepository.findLatestTestResultsWithHistory(null, null, null))
+                .thenReturn(List.of());
+
+        // Act
+        List<TestOverviewDto> actualResults =
+                testResultService.getLatestTestResultsWithHistory(null, null, null);
+
+        // Assert
+        assertTrue(actualResults.isEmpty());
+
+        verify(testResultRepository, times(1))
+                .findLatestTestResultsWithHistory(null, null, null);
+    }
+    @Test
+    void shouldPropagateExceptionWhenTestOverviewRepositoryFails() {
+        // Arrange
+        when(testResultRepository.findLatestTestResultsWithHistory(null, null, null))
+                .thenThrow(new DataAccessResourceFailureException(
+                        "Database connection failed"
+                ));
+
+        // Act & Assert
+        assertThrows(
+                DataAccessResourceFailureException.class,
+                () -> testResultService.getLatestTestResultsWithHistory(null, null, null)
+        );
+
+        verify(testResultRepository, times(1))
+                .findLatestTestResultsWithHistory(null, null, null);
+    }
+    @Test
+    void shouldReturnAllApplications() {
+        // Arrange
+        ApplicationDisplayerDto application1 = mock(ApplicationDisplayerDto.class);
+        ApplicationDisplayerDto application2 = mock(ApplicationDisplayerDto.class);
+        List<ApplicationDisplayerDto> expectedApplications = List.of(application1, application2);
+
+        when(testResultRepository.findAllApplications())
+                .thenReturn(expectedApplications);
+
+        // Act
+        List<ApplicationDisplayerDto> actualApplications = testResultService.getAllApplications();
+
+        // Assert
+        assertEquals(expectedApplications, actualApplications);
+        verify(testResultRepository).findAllApplications();
+    }
+
+    @Test
+    void shouldReturnEmptyListWhenNoApplicationsAreFound() {
+        // Arrange
+        when(testResultRepository.findAllApplications())
+                .thenReturn(List.of());
+
+        // Act
+        List<ApplicationDisplayerDto> actualApplications = testResultService.getAllApplications();
+
+        // Assert
+        assertTrue(actualApplications.isEmpty());
+        verify(testResultRepository).findAllApplications();
+    }
+
+    @Test
+    void shouldPropagateExceptionWhenApplicationQueryFails() {
+        // Arrange
+        when(testResultRepository.findAllApplications())
+                .thenThrow(new DataAccessResourceFailureException(
+                        "Database connection failed"
+                ));
+
+        // Act & Assert
+        assertThrows(
+                DataAccessResourceFailureException.class,
+                () -> testResultService.getAllApplications()
+        );
+        verify(testResultRepository).findAllApplications();
+    }
+
+    @Test
+    void shouldReturnDateRangeForSelectedApplication() {
+        // Arrange
+        Long applicationId = 42L;
+        TestResultDateRangeDto expectedDateRange = mock(TestResultDateRangeDto.class);
+
+        when(testResultRepository.findDateRange(applicationId))
+                .thenReturn(expectedDateRange);
+
+        // Act
+        TestResultDateRangeDto actualDateRange =
+                testResultService.findDateRange(applicationId);
+
+        // Assert
+        assertSame(expectedDateRange, actualDateRange);
+        verify(testResultRepository).findDateRange(applicationId);
+    }
+
+    @Test
+    void shouldReturnDateRangeForAllApplicationsWhenNoIdIsProvided() {
+        // Arrange
+        TestResultDateRangeDto expectedDateRange = mock(TestResultDateRangeDto.class);
+
+        when(testResultRepository.findDateRange(null))
+                .thenReturn(expectedDateRange);
+
+        // Act
+        TestResultDateRangeDto actualDateRange = testResultService.findDateRange(null);
+
+        // Assert
+        assertSame(expectedDateRange, actualDateRange);
+        verify(testResultRepository).findDateRange(null);
+    }
+
+    @Test
+    void shouldPropagateExceptionWhenDateRangeQueryFails() {
+        // Arrange
+        Long applicationId = 42L;
+
+        when(testResultRepository.findDateRange(applicationId))
+                .thenThrow(new DataAccessResourceFailureException(
+                        "Database connection failed"
+                ));
+
+        // Act & Assert
+        assertThrows(
+                DataAccessResourceFailureException.class,
+                () -> testResultService.findDateRange(applicationId)
+        );
+
+        verify(testResultRepository).findDateRange(applicationId);
+    }
 }

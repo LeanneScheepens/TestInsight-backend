@@ -1,17 +1,19 @@
 package nl.testinsight.backend.common.service;
 
 import jakarta.transaction.Transactional;
-import nl.testinsight.backend.common.dto.TestDataDto;
-import nl.testinsight.backend.common.dto.TestStatusCountDto;
+import nl.testinsight.backend.common.dto.*;
 import nl.testinsight.backend.common.entity.ApplicationEntity;
 import nl.testinsight.backend.common.entity.TestCaseEntity;
 import nl.testinsight.backend.common.entity.TestRawDataEntity;
 import nl.testinsight.backend.common.entity.TestResultEntity;
 import nl.testinsight.backend.common.mapper.TestResultMapper;
 import nl.testinsight.backend.common.repository.TestResultRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -72,7 +74,29 @@ public class TestResultService {
         return runId;
     }
 
-    public List<TestStatusCountDto> getLatestTestResultsWithStatus() {
-        return testResultRepository.findLatestTestResultsWithStatus();
+    public List<TestStatusCountDto> getLatestTestResultsWithStatus(Long applicationId, LocalDate from, LocalDate to) {
+        return testResultRepository.countLatestTestResultsWithStatus(applicationId, from, to);
+    }
+
+    public List<TestStatusTrendDto> getStatusTrendResultsWithExecutionDate(Long applicationId, LocalDate from, LocalDate to) {
+        return testResultRepository.findTestStatusTrend(applicationId, from, to);
+    }
+
+    public TestDetailDto getTestDetailsById(Long testResultId) {
+        return testResultRepository.findDetailsById(testResultId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Test result not found"
+                ));
+    }
+    public List<TestOverviewDto> getLatestTestResultsWithHistory(Long applicationId, LocalDate from, LocalDate to) {
+        return testResultRepository.findLatestTestResultsWithHistory(applicationId, from, to);
+    }
+    public List<ApplicationDisplayerDto> getAllApplications() {
+        return testResultRepository.findAllApplications();
+    }
+
+    public TestResultDateRangeDto findDateRange(Long applicationId) {
+        return testResultRepository.findDateRange(applicationId);
     }
 }

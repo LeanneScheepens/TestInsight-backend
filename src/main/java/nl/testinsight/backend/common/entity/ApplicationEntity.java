@@ -16,7 +16,7 @@ public class ApplicationEntity {
     @Setter(AccessLevel.NONE)
     private Integer id;
 
-    @Column(nullable = false, unique = true)
+    @Column(name = "name", nullable = false, unique = true)
     private String name;
 
     public ApplicationEntity() {
