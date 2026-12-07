@@ -197,5 +197,67 @@ public interface TestResultRepository extends JpaRepository<TestResultEntity, Lo
            OR testCase.application_id = :applicationId
         """, nativeQuery = true)
     TestResultDateRangeDto findDateRange(@Param("applicationId") Long applicationId);
+
+    @Query(value = """
+    WITH daily_rates AS(
+        SELECT
+            testCase.id AS "id",
+            testCase.name AS "name",
+            TO_CHAR(testResult.executed_at AT TIME ZONE 'Europe/Amsterdam', 'YYYY-MM-DD')
+            AS "executedAt"               ,
+            (COUNT(*) FILTER (WHERE testResult.status <> 'PASSED')::float /
+             COUNT(*)::float) * 100 AS "notPassedRate"
+        FROM test_result testResult
+        JOIN test_case testCase ON testResult.test_case_id = testCase.id
+         WHERE (CAST(:applicationId AS bigint) IS NULL
+                   OR testCase.application_id = :applicationId)
+              AND (CAST(:fromDate AS date) IS NULL
+                   OR testResult.executed_at >= (
+                       CAST(CAST(:fromDate AS date) AS timestamp)
+                       AT TIME ZONE 'Europe/Amsterdam'
+                   ))
+              AND (CAST(:toDate AS date) IS NULL
+                   OR testResult.executed_at < (
+                       CAST(CAST(:toDate AS date) + 1 AS timestamp)
+                       AT TIME ZONE 'Europe/Amsterdam'
+                   ))
+        GROUP BY testCase.id, testCase.name, "executedAt"
+         ),
+          daily_changes AS (
+              SELECT
+                  id,
+                  ABS(
+                      "notPassedRate" - LAG("notPassedRate") OVER (
+                          PARTITION BY id
+                          ORDER BY "executedAt"
+                      )
+                  ) AS rate_change
+              FROM daily_rates
+          ),
+         top_tests AS (
+             SELECT
+                 id,
+                 AVG("rate_change") AS average_change,
+                 COUNT(*) AS days_with_results
+             FROM daily_changes
+             GROUP BY id
+             HAVING COUNT(*) >= 2
+             ORDER BY average_change DESC, days_with_results DESC, id ASC
+             LIMIT 3
+         )
+         SELECT daily.*,
+             DENSE_RANK() OVER (
+                 ORDER BY ranked.average_change DESC, ranked.days_with_results DESC, daily.id ASC
+             ) AS "rank"
+         FROM daily_rates daily
+         JOIN top_tests ranked ON ranked.id = daily.id
+         ORDER BY ranked.average_change DESC, ranked.days_with_results DESC,
+                  daily.id ASC, daily."executedAt" ASC
+    """, nativeQuery = true)
+    List<NotPassedRateDto> notPassedRates(@Param("applicationId") Long applicationId,
+                                          @Param("fromDate") LocalDate from,
+                                          @Param("toDate") LocalDate to
+    );
+
 }
 

@@ -523,4 +523,76 @@ class TestResultServiceTest {
 
         verify(testResultRepository).findDateRange(applicationId);
     }
+
+    @Test
+    void shouldReturnNotPassedRatesForSelectedApplicationAndDateRange() {
+        // Arrange
+        Long applicationId = 42L;
+        LocalDate from = LocalDate.of(2026, 12, 1);
+        LocalDate to = LocalDate.of(2026, 12, 6);
+        List<NotPassedRateDto> expectedRates = List.of(mock(NotPassedRateDto.class));
+
+        when(testResultRepository.notPassedRates(applicationId, from, to))
+                .thenReturn(expectedRates);
+
+        // Act
+        List<NotPassedRateDto> actualRates =
+                testResultService.getNotPassedRates(applicationId, from, to);
+
+        // Assert
+        assertEquals(expectedRates, actualRates);
+        verify(testResultRepository).notPassedRates(applicationId, from, to);
+    }
+
+    @Test
+    void shouldReturnNotPassedRatesWhenNoFiltersAreProvided() {
+        // Arrange
+        List<NotPassedRateDto> expectedRates = List.of(mock(NotPassedRateDto.class));
+
+        when(testResultRepository.notPassedRates(null, null, null))
+                .thenReturn(expectedRates);
+
+        // Act
+        List<NotPassedRateDto> actualRates =
+                testResultService.getNotPassedRates(null, null, null);
+
+        // Assert
+        assertEquals(expectedRates, actualRates);
+        verify(testResultRepository).notPassedRates(null, null, null);
+    }
+
+    @Test
+    void shouldReturnEmptyListWhenNoNotPassedRatesAreFound() {
+        // Arrange
+        Long applicationId = 42L;
+        LocalDate from = LocalDate.of(2026, 12, 1);
+        LocalDate to = LocalDate.of(2026, 12, 6);
+
+        when(testResultRepository.notPassedRates(applicationId, from, to))
+                .thenReturn(List.of());
+
+        // Act
+        List<NotPassedRateDto> actualRates =
+                testResultService.getNotPassedRates(applicationId, from, to);
+
+        // Assert
+        assertTrue(actualRates.isEmpty());
+        verify(testResultRepository).notPassedRates(applicationId, from, to);
+    }
+
+    @Test
+    void shouldPropagateExceptionWhenNotPassedRatesQueryFails() {
+        // Arrange
+        when(testResultRepository.notPassedRates(null, null, null))
+                .thenThrow(new DataAccessResourceFailureException(
+                        "Database connection failed"
+                ));
+
+        // Act & Assert
+        assertThrows(
+                DataAccessResourceFailureException.class,
+                () -> testResultService.getNotPassedRates(null, null, null)
+        );
+        verify(testResultRepository).notPassedRates(null, null, null);
+    }
 }

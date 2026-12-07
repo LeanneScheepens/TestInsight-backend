@@ -74,6 +74,7 @@ public class TestResultService {
         return runId;
     }
 
+
     public List<TestStatusCountDto> getLatestTestResultsWithStatus(Long applicationId, LocalDate from, LocalDate to) {
         return testResultRepository.countLatestTestResultsWithStatus(applicationId, from, to);
     }
@@ -98,5 +99,9 @@ public class TestResultService {
 
     public TestResultDateRangeDto findDateRange(Long applicationId) {
         return testResultRepository.findDateRange(applicationId);
+    }
+
+    public List<NotPassedRateDto> getNotPassedRates(Long applicationId, LocalDate from, LocalDate to) {
+        return testResultRepository.notPassedRates(applicationId, from, to);
     }
 }
