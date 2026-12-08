@@ -176,7 +176,7 @@ public interface TestResultRepository extends JpaRepository<TestResultEntity, Lo
 
 
     @Query
-    (value = """
+            (value = """
             SELECT DISTINCT application.id, application.name
             FROM application application
             JOIN test_case testCase ON application.id = testCase.application_id
