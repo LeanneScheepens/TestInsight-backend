@@ -595,4 +595,63 @@ class TestResultServiceTest {
         );
         verify(testResultRepository).notPassedRates(null, null, null);
     }
+
+    @Test
+    void shouldReturnTestDetailsAndExecutionHistoryForSelectedResult() {
+        // Arrange
+        Long testResultId = 197L;
+        TestDetailDto latestExecution = mock(TestDetailDto.class);
+        TestDetailDto selectedExecution = mock(TestDetailDto.class);
+        List<TestDetailDto> expectedDetails = List.of(
+                latestExecution,
+                selectedExecution
+        );
+
+        when(testResultRepository.findDetailsById(testResultId))
+                .thenReturn(expectedDetails);
+
+        // Act
+        List<TestDetailDto> actualDetails =
+                testResultService.getTestDetailsById(testResultId);
+
+        // Assert
+        assertEquals(expectedDetails, actualDetails);
+        verify(testResultRepository).findDetailsById(testResultId);
+    }
+
+    @Test
+    void shouldReturnEmptyListWhenNoTestDetailsAreFound() {
+        // Arrange
+        Long testResultId = 999L;
+
+        when(testResultRepository.findDetailsById(testResultId))
+                .thenReturn(List.of());
+
+        // Act
+        List<TestDetailDto> actualDetails =
+                testResultService.getTestDetailsById(testResultId);
+
+        // Assert
+        assertTrue(actualDetails.isEmpty());
+        verify(testResultRepository).findDetailsById(testResultId);
+    }
+
+    @Test
+    void shouldPropagateExceptionWhenTestDetailsQueryFails() {
+        // Arrange
+        Long testResultId = 197L;
+
+        when(testResultRepository.findDetailsById(testResultId))
+                .thenThrow(new DataAccessResourceFailureException(
+                        "Database connection failed"
+                ));
+
+        // Act & Assert
+        assertThrows(
+                DataAccessResourceFailureException.class,
+                () -> testResultService.getTestDetailsById(testResultId)
+        );
+
+        verify(testResultRepository).findDetailsById(testResultId);
+    }
 }

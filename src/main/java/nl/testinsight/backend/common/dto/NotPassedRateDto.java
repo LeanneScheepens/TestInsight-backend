@@ -5,6 +5,7 @@ public record NotPassedRateDto(
         String name,
         String executedAt,
         Double notPassedRate,
+        Integer testResultId,
         Long rank
 ) {
 }

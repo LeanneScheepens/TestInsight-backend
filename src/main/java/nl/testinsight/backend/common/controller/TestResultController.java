@@ -66,7 +66,7 @@ public class TestResultController {
             @ApiResponse(responseCode = "406", description = "Not acceptable media type"), // Handled by Spring Boot
             @ApiResponse(responseCode = "500", description = "Internal server error") // Handled by Spring Boot
     })
-    public TestDetailDto getTestDetailsById(@PathVariable Long testResultId)
+    public List<TestDetailDto> getTestDetailsById(@PathVariable Long testResultId)
     {
         return testResultService.getTestDetailsById(testResultId);
     }

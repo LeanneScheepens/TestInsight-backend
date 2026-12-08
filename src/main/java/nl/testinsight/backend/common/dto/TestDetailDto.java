@@ -6,6 +6,7 @@ import nl.testinsight.backend.common.TestStatus;
 import java.time.LocalDateTime;
 
 public record TestDetailDto(
+        Long testResultId,
         String testName,
         String status,
         String errorMessage,

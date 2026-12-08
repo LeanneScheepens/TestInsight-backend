@@ -102,6 +102,7 @@ public interface TestResultRepository extends JpaRepository<TestResultEntity, Lo
 
     @Query (value = """
             SELECT 
+            CAST(testResult.id AS bigint) AS "testResultId",
             testCase.name AS "testName",
             testResult.status AS "status",
             testResult.error_Message AS "errorMessage",
@@ -114,9 +115,14 @@ public interface TestResultRepository extends JpaRepository<TestResultEntity, Lo
                 ON testResult.test_case_id = testCase.id
             JOIN application application 
                 ON testCase.application_id = application.id
-            WHERE testResult.id = :testResultId 
+            WHERE testResult.test_case_id = (
+                SELECT selectedResult.test_case_id
+                FROM test_result selectedResult
+                WHERE selectedResult.id = :testResultId
+           )
+           ORDER BY testResult.executed_at DESC, testResult.id DESC 
             """, nativeQuery = true)
-    Optional<TestDetailDto> findDetailsById(
+    List<TestDetailDto> findDetailsById(
             @Param("testResultId") Long testResultId
     );
 
@@ -125,6 +131,7 @@ public interface TestResultRepository extends JpaRepository<TestResultEntity, Lo
             SELECT
                 testCase.name AS test_name,
                 application.name AS application_name,
+                testResult.id,
                 testResult.status,
                 testResult.executed_at,
                 testCase.source_type,
@@ -159,6 +166,7 @@ public interface TestResultRepository extends JpaRepository<TestResultEntity, Lo
         SELECT
             test_name AS "testName",
             application_name AS "application",
+            id AS "testResultId",
             status AS "status",
             executed_at AS "executedAt",
             source_type AS "sourceType",
@@ -203,6 +211,10 @@ public interface TestResultRepository extends JpaRepository<TestResultEntity, Lo
         SELECT
             testCase.id AS "id",
             testCase.name AS "name",
+            (ARRAY_AGG(
+                testResult.id
+                ORDER BY testResult.executed_at DESC, testResult.id DESC
+            ))[1] AS latest_daily_result_id,  
             TO_CHAR(testResult.executed_at AT TIME ZONE 'Europe/Amsterdam', 'YYYY-MM-DD')
             AS "executedAt"               ,
             (COUNT(*) FILTER (WHERE testResult.status <> 'PASSED')::float /
@@ -245,7 +257,15 @@ public interface TestResultRepository extends JpaRepository<TestResultEntity, Lo
              ORDER BY average_change DESC, days_with_results DESC, id ASC
              LIMIT 3
          )
-         SELECT daily.*,
+         SELECT
+             daily.id AS "id",
+             daily.name AS "name",
+             daily."executedAt",
+             daily."notPassedRate",
+             FIRST_VALUE(daily.latest_daily_result_id) OVER (
+                 PARTITION BY daily.id
+                 ORDER BY daily."executedAt" DESC
+             ) AS "testResultId",
              DENSE_RANK() OVER (
                  ORDER BY ranked.average_change DESC, ranked.days_with_results DESC, daily.id ASC
              ) AS "rank"
