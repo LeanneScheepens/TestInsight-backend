@@ -83,12 +83,8 @@ public class TestResultService {
         return testResultRepository.findTestStatusTrend(applicationId, from, to);
     }
 
-    public TestDetailDto getTestDetailsById(Long testResultId) {
-        return testResultRepository.findDetailsById(testResultId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Test result not found"
-                ));
+    public List<TestDetailDto> getTestDetailsById(Long testResultId) {
+        return testResultRepository.findDetailsById(testResultId);
     }
     public List<TestOverviewDto> getLatestTestResultsWithHistory(Long applicationId, LocalDate from, LocalDate to) {
         return testResultRepository.findLatestTestResultsWithHistory(applicationId, from, to);
