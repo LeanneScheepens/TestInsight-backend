@@ -1,6 +1,8 @@
 services:
   postgres:
-    image: postgres:16
+    build:
+      context: .
+      dockerfile: Dockerfile.postgres
     container_name: testinsight-postgres
     environment:
       POSTGRES_DB: testinsight
