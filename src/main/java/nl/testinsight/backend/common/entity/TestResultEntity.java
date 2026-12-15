@@ -29,12 +29,6 @@ public class TestResultEntity {
     @Column(name = "retry_index", nullable = false)
     private int retryIndex = 0;
 
-//    @Column(name = "expected_result")
-//    private String expectedResult;
-//
-//    @Column(name = "actual_result")
-//    private String actualResult;
-
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private TestStatus status;
