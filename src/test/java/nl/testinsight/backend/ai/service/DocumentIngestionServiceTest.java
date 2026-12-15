@@ -1,5 +1,7 @@
 package nl.testinsight.backend.ai.service;
 
+import nl.testinsight.backend.common.repository.ApplicationRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -18,10 +20,27 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import static org.mockito.Mockito.verifyNoInteractions;
 import nl.testinsight.backend.ai.repository.DocumentIngestionRepository;
-import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.times;
-
+import static org.mockito.Mockito.*;
 import static org.mockito.Mockito.verify;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import nl.testinsight.backend.common.entity.ApplicationEntity;
+import java.util.Optional;
+import static org.mockito.Mockito.mock;
+import org.springframework.mock.web.MockMultipartFile;
+import java.nio.charset.StandardCharsets;
+import java.util.zip.ZipException;
+import nl.testinsight.backend.common.exception.ApplicationNotFoundException;
+import nl.testinsight.backend.common.exception.ZipLimitExceededException;
+import nl.testinsight.backend.ai.repository.TestRunSourceFileRepository;
+import nl.testinsight.backend.common.repository.TestResultRepository;
+import java.util.UUID;
+import nl.testinsight.backend.ai.entity.TestRunSourceFileEntity;
+import nl.testinsight.backend.common.entity.ApplicationEntity;
+import org.mockito.ArgumentCaptor;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -32,11 +51,28 @@ class DocumentIngestionServiceTest {
     private VectorStore vectorStore;
     @Mock
     private DocumentIngestionRepository documentIngestionRepository;
+    @Mock
+    private ApplicationRepository applicationRepository;
+    @Mock
+    private TestRunSourceFileRepository testRunSourceFileRepository;
+    @Mock
+    private TestResultRepository testResultRepository;
     @Captor
     private ArgumentCaptor<List<Document>> documentCaptor;
 
     @InjectMocks
     private DocumentIngestionService documentIngestionService;
+
+    @BeforeEach
+    void setUp() {
+        documentIngestionService = new DocumentIngestionService(
+                vectorStore,
+                documentIngestionRepository,
+                applicationRepository,
+                testRunSourceFileRepository,
+                testResultRepository
+        );
+    }
 
     @Test
     void shouldReadSourceFileContent(@TempDir Path tempDir) throws IOException {
@@ -402,6 +438,628 @@ class DocumentIngestionServiceTest {
                 assertEquals(applicationId,
                         chunk.getMetadata().get("applicationId"));
             }
+        }
+    }
+    @Test
+    void shouldFindSupportedSourceFilesInZip() throws IOException {
+        // Arrange
+        Path zipFilePath = Path.of("src/test/resources/sourcecode.zip");
+
+        // Act
+        List<Path> sourceFiles =
+                documentIngestionService.findSourceFilesInZip(zipFilePath);
+
+        // Assert
+        assertEquals(3, sourceFiles.size());
+
+        assertTrue(sourceFiles.contains(
+                Path.of("LoginPage.js")
+        ));
+
+        assertTrue(sourceFiles.contains(
+                Path.of("login.feature")
+        ));
+
+        assertTrue(sourceFiles.contains(
+                Path.of("stepDefinitions/LoginStepDefinitions.js")
+        ));
+    }
+    @Test
+    void shouldIngestAllSupportedFilesFromZip() throws IOException {
+        // Arrange
+        Path zipFilePath = Path.of("src/test/resources/sourcecode.zip");
+        Long applicationId = 4L;
+
+        // Act
+        documentIngestionService.ingestSourceZip(
+                zipFilePath, applicationId
+        );
+
+        // Assert
+        verify(vectorStore, times(3)).add(documentCaptor.capture());
+
+        List<List<Document>> capturedDocuments = documentCaptor.getAllValues();
+
+        assertEquals(3, capturedDocuments.size());
+
+        for (List<Document> chunks : capturedDocuments) {
+            assertFalse(chunks.isEmpty());
+
+            for (Document chunk : chunks) {
+                assertFalse(chunk.getText().isBlank());
+                assertEquals(applicationId,
+                        chunk.getMetadata().get("applicationId"));
+                assertNotNull(chunk.getMetadata().get("fileName"));
+                assertNotNull(chunk.getMetadata().get("filePath"));
+                assertNotNull(chunk.getMetadata().get("fileHash"));
+            }
+        }
+    }
+    @Test
+    void shouldUseSameRelativeFilePathsForDirectoryAndZip() throws IOException {
+        // Arrange
+        Path directoryPath = Path.of("src/test/resources/sourcecode");
+        Path zipFilePath = Path.of("src/test/resources/sourcecode.zip");
+        Long applicationId = 4L;
+
+        // Act - Process directory
+        documentIngestionService.ingestSourceDirectory(
+                directoryPath, applicationId
+        );
+
+        verify(vectorStore, times(3)).add(documentCaptor.capture());
+
+        List<String> directoryPaths = documentCaptor.getAllValues().stream()
+                .flatMap(List::stream)
+                .map(document -> (String) document.getMetadata().get("filePath"))
+                .distinct()
+                .sorted()
+                .toList();
+
+        clearInvocations(vectorStore);
+
+        // Act - Process ZIP
+        documentIngestionService.ingestSourceZip(
+                zipFilePath, applicationId
+        );
+
+        ArgumentCaptor<List<Document>> zipCaptor = ArgumentCaptor.captor();
+
+        verify(vectorStore, times(3)).add(zipCaptor.capture());
+
+        List<String> zipPaths = zipCaptor.getAllValues().stream()
+                .flatMap(List::stream)
+                .map(document -> (String) document.getMetadata().get("filePath"))
+                .distinct()
+                .sorted()
+                .toList();
+
+        // Assert
+        assertEquals(3, directoryPaths.size());
+        assertEquals(directoryPaths, zipPaths);
+    }
+    @Test
+    void shouldRejectOversizedFileInZip(@TempDir Path tempDir)
+            throws IOException {
+
+        // Arrange
+        Path zipFilePath = tempDir.resolve("oversized.zip");
+        Long applicationId = 4L;
+
+        try (ZipOutputStream zipOutputStream =
+                     new ZipOutputStream(Files.newOutputStream(zipFilePath))) {
+
+            zipOutputStream.putNextEntry(new ZipEntry("LargeFile.js"));
+
+            byte[] content = new byte[1024 * 1024 + 1];
+
+            zipOutputStream.write(content);
+            zipOutputStream.closeEntry();
+        }
+
+        // Act & Assert
+        ZipLimitExceededException exception = assertThrows(
+                ZipLimitExceededException.class,
+                () -> documentIngestionService.ingestSourceZip(
+                        zipFilePath, applicationId
+                )
+        );
+
+        assertTrue(exception.getMessage().contains(
+                "File exceeds maximum size"
+        ));
+
+        verifyNoInteractions(vectorStore);
+    }
+    @Test
+    void shouldRejectZipExceedingMaximumTotalSize(@TempDir Path tempDir)
+            throws IOException {
+
+        // Arrange
+        Path zipFilePath = tempDir.resolve("oversizedTotal.zip");
+        Long applicationId = 4L;
+
+        try (ZipOutputStream zipOutputStream =
+                     new ZipOutputStream(Files.newOutputStream(zipFilePath))) {
+
+            byte[] content = new byte[1024 * 1024];
+
+            for (int i = 0; i < 10; i++) {
+                zipOutputStream.putNextEntry(
+                        new ZipEntry("File" + i + ".js")
+                );
+
+                zipOutputStream.write(content);
+                zipOutputStream.closeEntry();
+            }
+
+            zipOutputStream.putNextEntry(new ZipEntry("ExtraFile.js"));
+            zipOutputStream.write(new byte[1]);
+            zipOutputStream.closeEntry();
+        }
+
+        when(documentIngestionRepository.isFileAlreadyProcessed(
+                eq(applicationId), anyString(), anyString()
+        )).thenReturn(true);
+
+        // Act & Assert
+        ZipLimitExceededException exception = assertThrows(
+                ZipLimitExceededException.class,
+                () -> documentIngestionService.ingestSourceZip(
+                        zipFilePath, applicationId
+                )
+        );
+
+        assertTrue(exception.getMessage().contains(
+                "ZIP exceeds maximum extracted size"
+        ));
+
+        verify(documentIngestionRepository, times(10))
+                .isFileAlreadyProcessed(
+                        eq(applicationId), anyString(), anyString()
+                );
+
+        verifyNoInteractions(vectorStore);
+    }
+    @Test
+    void shouldRejectZipContainingTooManyEntries(@TempDir Path tempDir)
+            throws IOException {
+
+        // Arrange
+        Path zipFilePath = tempDir.resolve("tooManyEntries.zip");
+        Long applicationId = 4L;
+
+        try (ZipOutputStream zipOutputStream =
+                     new ZipOutputStream(Files.newOutputStream(zipFilePath))) {
+
+            for (int i = 0; i < 1001; i++) {
+                zipOutputStream.putNextEntry(
+                        new ZipEntry("File" + i + ".js")
+                );
+
+                zipOutputStream.closeEntry();
+            }
+        }
+
+        // Act & Assert
+        ZipLimitExceededException exception = assertThrows(
+                ZipLimitExceededException.class,
+                () -> documentIngestionService.ingestSourceZip(
+                        zipFilePath, applicationId
+                )
+        );
+
+        assertTrue(exception.getMessage().contains(
+                "ZIP contains too many entries"
+        ));
+
+        verifyNoInteractions(vectorStore);
+        verifyNoInteractions(documentIngestionRepository);
+    }
+    @Test
+    void shouldRejectZipContainingInvalidFilePath(@TempDir Path tempDir)
+            throws IOException {
+
+        // Arrange
+        Path zipFilePath = tempDir.resolve("invalidPath.zip");
+        Long applicationId = 4L;
+
+        try (ZipOutputStream zipOutputStream =
+                     new ZipOutputStream(Files.newOutputStream(zipFilePath))) {
+
+            zipOutputStream.putNextEntry(
+                    new ZipEntry("../InvalidFile.js")
+            );
+
+            zipOutputStream.closeEntry();
+        }
+
+        // Act & Assert
+        ZipException exception = assertThrows(ZipException.class, () ->
+                documentIngestionService.ingestSourceZip(
+                        zipFilePath, applicationId
+                )
+        );
+
+        assertTrue(exception.getMessage().contains(
+                "Invalid ZIP entry"
+        ));
+
+        verifyNoInteractions(vectorStore);
+        verifyNoInteractions(documentIngestionRepository);
+    }
+    @Test
+    void shouldReturnApplicationIdWhenApplicationExists() {
+        // Arrange
+        String applicationName = "ParaBank";
+
+        ApplicationEntity application = mock(ApplicationEntity.class);
+
+        when(application.getId()).thenReturn(4);
+
+        when(applicationRepository.findByName(applicationName))
+                .thenReturn(Optional.of(application));
+
+        // Act
+        Long applicationId =
+                documentIngestionService.getApplicationId(applicationName);
+
+        // Assert
+        assertEquals(4L, applicationId);
+
+        verify(applicationRepository).findByName(applicationName);
+    }
+    @Test
+    void shouldThrowExceptionWhenApplicationDoesNotExist() {
+        // Arrange
+        String applicationName = "UnknownApplication";
+
+        when(applicationRepository.findByName(applicationName))
+                .thenReturn(Optional.empty());
+
+        // Act & Assert
+        ApplicationNotFoundException exception = assertThrows(
+                ApplicationNotFoundException.class,
+                () -> documentIngestionService.getApplicationId(applicationName)
+        );
+
+        assertEquals("Application not found: UnknownApplication",
+                exception.getMessage());
+
+        verify(applicationRepository).findByName(applicationName);
+    }
+    @Test
+    void shouldImportSourceCodeFromUploadedZip() throws IOException {
+        // Arrange
+        String applicationName = "ParaBank";
+        UUID runId = UUID.randomUUID();
+
+        ApplicationEntity application = mock(ApplicationEntity.class);
+
+        when(application.getId()).thenReturn(4);
+
+        when(applicationRepository.findByName(applicationName))
+                .thenReturn(Optional.of(application));
+
+        when(testResultRepository.existsByRunIdAndApplicationId(
+                runId, 4
+        )).thenReturn(true);
+
+        Path zipFilePath = Path.of("src/test/resources/sourcecode.zip");
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "sourcecode.zip",
+                "application/zip",
+                Files.readAllBytes(zipFilePath)
+        );
+
+        // Act
+        documentIngestionService.importSourceCode(
+                applicationName, file, runId
+        );
+
+        // Assert
+        verify(applicationRepository).findByName(applicationName);
+
+        verify(testResultRepository)
+                .existsByRunIdAndApplicationId(runId, 4);
+
+        verify(vectorStore, times(3)).add(documentCaptor.capture());
+
+        List<List<Document>> capturedDocuments = documentCaptor.getAllValues();
+
+        assertEquals(3, capturedDocuments.size());
+
+        for (List<Document> chunks : capturedDocuments) {
+            assertFalse(chunks.isEmpty());
+
+            for (Document chunk : chunks) {
+                assertEquals(4L, chunk.getMetadata().get("applicationId"));
+                assertNotNull(chunk.getMetadata().get("fileName"));
+                assertNotNull(chunk.getMetadata().get("fileHash"));
+            }
+        }
+
+        // Verify that all three files are linked to the correct test run.
+        ArgumentCaptor<TestRunSourceFileEntity> linkCaptor =
+                ArgumentCaptor.forClass(TestRunSourceFileEntity.class);
+
+        verify(testRunSourceFileRepository, times(3))
+                .save(linkCaptor.capture());
+
+        for (TestRunSourceFileEntity link : linkCaptor.getAllValues()) {
+            assertEquals(runId, link.getRunId());
+            assertEquals(application, link.getApplicationEntity());
+            assertNotNull(link.getFilePath());
+            assertNotNull(link.getFileHash());
+        }
+    }
+    @Test
+    void shouldRejectEmptyUploadedFile() {
+        // Arrange
+        String applicationName = "ParaBank";
+        UUID runId = UUID.randomUUID();
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "sourcecode.zip",
+                "application/zip",
+                new byte[0]
+        );
+
+        // Act & Assert
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> documentIngestionService.importSourceCode(
+                        applicationName, file, runId
+                )
+        );
+
+        assertEquals("Uploaded file is empty", exception.getMessage());
+
+        verifyNoInteractions(applicationRepository);
+        verifyNoInteractions(documentIngestionRepository);
+        verifyNoInteractions(vectorStore);
+        verifyNoInteractions(testResultRepository);
+        verifyNoInteractions(testRunSourceFileRepository);
+    }
+    @Test
+    void shouldRejectInvalidZipFile() {
+        // Arrange
+        String applicationName = "ParaBank";
+        UUID runId = UUID.randomUUID();
+
+        ApplicationEntity application = mock(ApplicationEntity.class);
+
+        when(application.getId()).thenReturn(4);
+
+        when(applicationRepository.findByName(applicationName))
+                .thenReturn(Optional.of(application));
+
+        when(testResultRepository.existsByRunIdAndApplicationId(
+                runId, 4
+        )).thenReturn(true);
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "sourcecode.zip",
+                "application/zip",
+                "This is not a valid ZIP file".getBytes(StandardCharsets.UTF_8)
+        );
+
+        // Act & Assert
+        assertThrows(ZipException.class, () ->
+                documentIngestionService.importSourceCode(
+                        applicationName, file, runId
+                )
+        );
+
+        verify(applicationRepository).findByName(applicationName);
+
+        verify(testResultRepository)
+                .existsByRunIdAndApplicationId(runId, 4);
+
+        verifyNoInteractions(documentIngestionRepository);
+        verifyNoInteractions(vectorStore);
+        verifyNoInteractions(testRunSourceFileRepository);
+    }
+    @Test
+    void shouldAcceptTestRunBelongingToApplication() {
+
+        UUID runId = UUID.randomUUID();
+        Integer applicationId = 4;
+
+        when(testResultRepository.existsByRunIdAndApplicationId(
+                runId, applicationId
+        )).thenReturn(true);
+
+        assertDoesNotThrow(() ->
+                documentIngestionService.validateTestRun(runId, applicationId)
+        );
+
+        verify(testResultRepository)
+                .existsByRunIdAndApplicationId(runId, applicationId);
+    }
+    @Test
+    void shouldRejectTestRunNotBelongingToApplication() {
+
+        UUID runId = UUID.randomUUID();
+        Integer applicationId = 4;
+
+        when(testResultRepository.existsByRunIdAndApplicationId(
+                runId, applicationId
+        )).thenReturn(false);
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> documentIngestionService.validateTestRun(
+                        runId, applicationId
+                )
+        );
+
+        assertEquals(
+                "Test run not found for the specified application",
+                exception.getMessage()
+        );
+    }
+    @Test
+    void shouldRejectMissingRunId() {
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> documentIngestionService.validateTestRun(null, 4)
+        );
+
+        assertEquals("Run ID is required", exception.getMessage());
+
+        verifyNoInteractions(testResultRepository);
+    }
+    @Test
+    void shouldLinkSourceFileToTestRun() {
+
+        UUID runId = UUID.randomUUID();
+        ApplicationEntity application = new ApplicationEntity();
+        String filePath = "pages/LoginPage.js";
+        String fileHash = "abc123";
+
+        when(testRunSourceFileRepository
+                .findByRunIdAndApplicationEntityAndFilePath(
+                        runId, application, filePath
+                )).thenReturn(Optional.empty());
+
+        documentIngestionService.linkSourceFileToTestRun(
+                runId, application, filePath, fileHash
+        );
+
+        ArgumentCaptor<TestRunSourceFileEntity> captor =
+                ArgumentCaptor.forClass(TestRunSourceFileEntity.class);
+
+        verify(testRunSourceFileRepository).save(captor.capture());
+
+        TestRunSourceFileEntity savedFile = captor.getValue();
+
+        assertEquals(runId, savedFile.getRunId());
+        assertEquals(application, savedFile.getApplicationEntity());
+        assertEquals(filePath, savedFile.getFilePath());
+        assertEquals(fileHash, savedFile.getFileHash());
+    }
+    @Test
+    void shouldSkipExistingSourceFileLink() {
+
+        UUID runId = UUID.randomUUID();
+        ApplicationEntity application = new ApplicationEntity();
+        String filePath = "pages/LoginPage.js";
+        String fileHash = "abc123";
+
+        TestRunSourceFileEntity existingLink =
+                new TestRunSourceFileEntity();
+
+        existingLink.setFileHash(fileHash);
+
+        when(testRunSourceFileRepository
+                .findByRunIdAndApplicationEntityAndFilePath(
+                        runId, application, filePath
+                )).thenReturn(Optional.of(existingLink));
+
+        documentIngestionService.linkSourceFileToTestRun(
+                runId, application, filePath, fileHash
+        );
+
+        verify(testRunSourceFileRepository, never()).save(any());
+    }
+    @Test
+    void shouldRejectDifferentFileVersionForSameTestRun() {
+
+        UUID runId = UUID.randomUUID();
+        ApplicationEntity application = new ApplicationEntity();
+        String filePath = "pages/LoginPage.js";
+
+        TestRunSourceFileEntity existingLink =
+                new TestRunSourceFileEntity();
+
+        existingLink.setFileHash("abc123");
+
+        when(testRunSourceFileRepository
+                .findByRunIdAndApplicationEntityAndFilePath(
+                        runId, application, filePath
+                )).thenReturn(Optional.of(existingLink));
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> documentIngestionService.linkSourceFileToTestRun(
+                        runId, application, filePath, "xyz789"
+                )
+        );
+
+        assertEquals(
+                "A different file version is already linked to this test run",
+                exception.getMessage()
+        );
+
+        verify(testRunSourceFileRepository, never()).save(any());
+    }
+    @Test
+    void shouldLinkAlreadyProcessedFilesToNewTestRunWithoutGeneratingEmbeddings()
+            throws IOException {
+
+        // Arrange
+        String applicationName = "ParaBank";
+        UUID runId = UUID.randomUUID();
+
+        ApplicationEntity application = mock(ApplicationEntity.class);
+
+        when(application.getId()).thenReturn(4);
+
+        when(applicationRepository.findByName(applicationName))
+                .thenReturn(Optional.of(application));
+
+        when(testResultRepository.existsByRunIdAndApplicationId(
+                runId, 4
+        )).thenReturn(true);
+
+        // Simulate that all file versions already exist in the vector store.
+        when(documentIngestionRepository.isFileAlreadyProcessed(
+                eq(4L), anyString(), anyString()
+        )).thenReturn(true);
+
+        // Simulate that the files are not yet linked to this test run.
+        when(testRunSourceFileRepository
+                .findByRunIdAndApplicationEntityAndFilePath(
+                        eq(runId), eq(application), anyString()
+                )).thenReturn(Optional.empty());
+
+        Path zipFilePath = Path.of("src/test/resources/sourcecode.zip");
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "sourcecode.zip",
+                "application/zip",
+                Files.readAllBytes(zipFilePath)
+        );
+
+        // Act
+        documentIngestionService.importSourceCode(
+                applicationName, file, runId
+        );
+
+        // Assert
+
+        // No new embeddings should be generated.
+        verifyNoInteractions(vectorStore);
+
+        // All three files should be linked to the new test run.
+        ArgumentCaptor<TestRunSourceFileEntity> linkCaptor =
+                ArgumentCaptor.forClass(TestRunSourceFileEntity.class);
+
+        verify(testRunSourceFileRepository, times(3))
+                .save(linkCaptor.capture());
+
+        for (TestRunSourceFileEntity link : linkCaptor.getAllValues()) {
+            assertEquals(runId, link.getRunId());
+            assertEquals(application, link.getApplicationEntity());
+            assertNotNull(link.getFilePath());
+            assertNotNull(link.getFileHash());
         }
     }
 }

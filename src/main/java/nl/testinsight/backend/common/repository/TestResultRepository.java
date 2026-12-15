@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 @Repository
 public interface TestResultRepository extends JpaRepository<TestResultEntity, Long> {
@@ -277,6 +278,20 @@ public interface TestResultRepository extends JpaRepository<TestResultEntity, Lo
     List<NotPassedRateDto> notPassedRates(@Param("applicationId") Long applicationId,
                                           @Param("fromDate") LocalDate from,
                                           @Param("toDate") LocalDate to
+    );
+    // Checks whether the test run belongs to the specified application.
+    @Query(value = """
+        SELECT EXISTS (
+            SELECT 1
+            FROM test_result tr
+            JOIN test_case tc ON tr.test_case_id = tc.id
+            WHERE tr.run_id = :runId
+              AND tc.application_id = :applicationId
+        )
+        """, nativeQuery = true)
+    boolean existsByRunIdAndApplicationId(
+            @Param("runId") UUID runId,
+            @Param("applicationId") Integer applicationId
     );
 
 }
