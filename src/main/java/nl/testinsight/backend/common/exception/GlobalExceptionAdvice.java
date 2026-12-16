@@ -56,4 +56,19 @@ public class GlobalExceptionAdvice {
                         "Uploaded file or request exceeds the maximum allowed size."
                 ));
     }
+    /**
+     * Returns a clear error message when the AI service fails
+     * to generate an analysis.
+     */
+    @ExceptionHandler(AiGenerationException.class)
+    public ResponseEntity<Map<String, String>> handleAiGenerationException(
+            AiGenerationException exception) {
+
+        return ResponseEntity
+                .status(HttpStatus.BAD_GATEWAY)
+                .body(Map.of(
+                        "message",
+                        "Unable to generate the AI analysis. Please try again later."
+                ));
+    }
 }
