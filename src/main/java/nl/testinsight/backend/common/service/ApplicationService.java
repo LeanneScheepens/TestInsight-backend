@@ -1,6 +1,7 @@
 package nl.testinsight.backend.common.service;
 
 import nl.testinsight.backend.common.entity.ApplicationEntity;
+import nl.testinsight.backend.common.exception.ApplicationNotFoundException;
 import nl.testinsight.backend.common.repository.ApplicationRepository;
 import org.springframework.stereotype.Service;
 
@@ -13,7 +14,6 @@ public class ApplicationService {
     public ApplicationService(ApplicationRepository applicationRepository) {
         this.applicationRepository = applicationRepository;
     }
-
 
     public ApplicationEntity findOrCreateApplication(String applicationName) {
 
@@ -32,5 +32,17 @@ public class ApplicationService {
 
                     return applicationRepository.save(applicationEntity);
                 });
+    }
+
+    /**
+     * Retrieves the application by name or throws an exception if it does not exist.
+     */
+    public ApplicationEntity getApplication(String applicationName) {
+
+        return applicationRepository
+                .findByName(applicationName)
+                .orElseThrow(() ->
+                        new ApplicationNotFoundException(applicationName)
+                );
     }
 }
