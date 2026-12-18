@@ -1,6 +1,7 @@
 package nl.testinsight.backend.ai.service.ingestion;
 
 import nl.testinsight.backend.common.exception.ZipLimitExceededException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -8,8 +9,6 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
@@ -22,49 +21,22 @@ import java.util.zip.ZipFile;
 @Service
 public class ZipFileService {
 
-    // Allow up to 1 MiB per supported file and 10 MiB in total after decompression.
-    private static final int MAX_FILE_SIZE = 1024 * 1024;
-    private static final int MAX_TOTAL_SIZE = 10 * 1024 * 1024;
-    private static final int MAX_ZIP_ENTRIES = 1000;
+    private final int maxFileSize;
+    private final int maxTotalSize;
+    private final int maxZipEntries;
 
     private final SourceFileService sourceFileService;
 
-    public ZipFileService(SourceFileService sourceFileService) {
+    public ZipFileService(
+            SourceFileService sourceFileService,
+            @Value("${app.ingestion.zip.max-file-size}") int maxFileSize,
+            @Value("${app.ingestion.zip.max-total-size}") int maxTotalSize,
+            @Value("${app.ingestion.zip.max-entries}") int maxZipEntries
+    ) {
         this.sourceFileService = sourceFileService;
-    }
-
-    /**
-     * Finds supported files in the ZIP without reading their content.
-     */
-    public List<Path> findSourceFilesInZip(Path zipFilePath)
-            throws IOException {
-
-        try (ZipFile zipFile = new ZipFile(zipFilePath.toFile())) {
-
-            validateEntryCount(zipFile);
-
-            List<Path> sourceFiles = new ArrayList<>();
-            var entries = zipFile.entries();
-
-            while (entries.hasMoreElements()) {
-
-                ZipEntry entry = entries.nextElement();
-
-                if (entry.isDirectory()) {
-                    continue;
-                }
-
-                Path filePath = validateFilePath(entry);
-
-                if (sourceFileService.isSupportedSourceFile(filePath)) {
-                    sourceFiles.add(filePath);
-                }
-            }
-
-            return sourceFiles.stream()
-                    .sorted()
-                    .toList();
-        }
+        this.maxFileSize = maxFileSize;
+        this.maxTotalSize = maxTotalSize;
+        this.maxZipEntries = maxZipEntries;
     }
 
     /**
@@ -117,7 +89,7 @@ public class ZipFileService {
     private void validateEntryCount(ZipFile zipFile)
         throws ZipLimitExceededException {
 
-        if (zipFile.size() > MAX_ZIP_ENTRIES) {
+        if (zipFile.size() > maxZipEntries) {
             throw new ZipLimitExceededException(
                     "ZIP contains too many entries"
             );
@@ -140,17 +112,18 @@ public class ZipFileService {
                     || entryName.startsWith("/")
                     || entryName.matches("^[a-zA-Z]:.*")) {
 
-                throw new ZipException(
-                        "Invalid ZIP entry: " + entry.getName()
-                );
+                throw new ZipException("Invalid ZIP entry: " + entryName);
             }
 
             return filePath;
 
-        } catch (InvalidPathException e) {
-            throw new ZipException(
-                    "Invalid ZIP entry: " + entry.getName()
-            );
+        } catch (InvalidPathException exception) {
+            ZipException zipException =
+                    new ZipException("Invalid ZIP entry: " + entryName);
+
+            zipException.initCause(exception);
+
+            throw zipException;
         }
     }
 
@@ -163,9 +136,9 @@ public class ZipFileService {
 
         try (InputStream inputStream = zipFile.getInputStream(entry)) {
 
-            byte[] bytes = inputStream.readNBytes(MAX_FILE_SIZE + 1);
+            byte[] bytes = inputStream.readNBytes(maxFileSize + 1);
 
-            if (bytes.length > MAX_FILE_SIZE) {
+            if (bytes.length > maxFileSize) {
                 throw new ZipLimitExceededException(
                         "File exceeds maximum size: " + entry.getName()
                 );
@@ -180,10 +153,9 @@ public class ZipFileService {
      * does not exceed the maximum allowed size.
      */
     private void validateTotalSize(int totalSize)
-    throws ZipLimitExceededException
-    {
+            throws ZipLimitExceededException {
 
-        if (totalSize > MAX_TOTAL_SIZE) {
+        if (totalSize > maxTotalSize) {
             throw new ZipLimitExceededException(
                     "ZIP exceeds maximum extracted size"
             );

@@ -7,13 +7,15 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Stream;
 
 /**
- * Handles source file operations, including reading files,
- * finding supported source files and normalizing file paths.
+ * Determines whether source files are supported and normalizes
+ * file paths to ensure consistent metadata across platforms.
  */
+
 @Service
 public class SourceFileService {
 
@@ -27,32 +29,10 @@ public class SourceFileService {
     }
 
     /**
-     * Reads the content of a source file.
-     */
-    public String readSourceFile(Path filePath) throws IOException {
-        return Files.readString(filePath);
-    }
-
-    /**
-     * Finds and sorts supported files in a folder and its subfolders.
-     */
-    public List<Path> findSourceFiles(Path directoryPath) throws IOException {
-
-        try (Stream<Path> paths = Files.walk(directoryPath)) {
-
-            return paths
-                    .filter(Files::isRegularFile)
-                    .filter(this::isSupportedSourceFile)
-                    .sorted()
-                    .toList();
-        }
-    }
-
-    /**
      * Checks whether the file has a supported source file extension.
      */
     public boolean isSupportedSourceFile(Path filePath) {
-        String fileName = filePath.getFileName().toString();
+        String fileName = filePath.getFileName().toString().toLowerCase(Locale.ROOT);
 
         return supportedExtensions.stream()
                 .anyMatch(fileName::endsWith);

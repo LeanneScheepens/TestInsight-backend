@@ -20,34 +20,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ZipFileServiceTest {
 
-    private final ZipFileService zipFileService =
-            new ZipFileService(new SourceFileService(Set.of(".java", ".js", ".feature")));
-
-    @Test
-    void shouldFindSupportedSourceFilesInZip() throws IOException {
-        // Arrange
-        Path zipFilePath = Path.of("src/test/resources/sourcecode.zip");
-
-        // Act
-        List<Path> sourceFiles =
-                zipFileService.findSourceFilesInZip(zipFilePath);
-
-        // Assert
-        assertEquals(3, sourceFiles.size());
-
-        assertTrue(sourceFiles.contains(
-                Path.of("LoginPage.js")
-        ));
-
-        assertTrue(sourceFiles.contains(
-                Path.of("login.feature")
-        ));
-
-        assertTrue(sourceFiles.contains(
-                Path.of("stepDefinitions/LoginStepDefinitions.js")
-        ));
-    }
-
+    private final ZipFileService zipFileService = new ZipFileService(
+            new SourceFileService(Set.of(".java", ".js", ".feature")),
+            1024 * 1024,
+            10 * 1024 * 1024,
+            1000
+    );
     @Test
     void shouldRejectOversizedFileInZip(@TempDir Path tempDir)
             throws IOException {

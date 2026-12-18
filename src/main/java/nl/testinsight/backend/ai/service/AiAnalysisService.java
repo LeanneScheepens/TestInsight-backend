@@ -32,6 +32,7 @@ public class AiAnalysisService {
     private final String modelName;
     private final double similarityThreshold;
     private final int maxSourceCodeChunks;
+
     // Tracks ongoing AI analyses to prevent duplicate API requests.
     // Keeps track of analyses that are currently being generated.
     private final ConcurrentHashMap<Integer,

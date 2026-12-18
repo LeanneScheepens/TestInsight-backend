@@ -93,7 +93,7 @@ class DocumentIngestionServiceTest {
                 sourceFileService,
                 fileHashService,
                 new DocumentChunkingService(sourceFileService),
-                new ZipFileService(sourceFileService),
+                new ZipFileService(sourceFileService, 1024 * 1024, 10 * 1024 * 1024, 1000),
                 new TestRunSourceFileService(testRunSourceFileRepository, testResultRepository),
                 new ApplicationService(applicationRepository)
         );
@@ -247,3 +247,4 @@ class DocumentIngestionServiceTest {
         assertEquals(SOURCES.keySet(), linkedPaths);
     }
 }
+

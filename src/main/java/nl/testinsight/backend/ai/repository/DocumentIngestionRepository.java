@@ -15,7 +15,8 @@ public class DocumentIngestionRepository {
     private final VectorStore vectorStore;
 
     // Spring injects JdbcTemplate to execute SQL queries directly,
-    // because the vector_store table has no corresponding JPA entity it needs to be done with jdbc and not like the other repositories.
+    // because the vector_store table has no corresponding JPA entity
+    // it needs to be done with jdbc and not like the other repositories.
     public DocumentIngestionRepository(
             JdbcTemplate jdbcTemplate,
             VectorStore vectorStore
