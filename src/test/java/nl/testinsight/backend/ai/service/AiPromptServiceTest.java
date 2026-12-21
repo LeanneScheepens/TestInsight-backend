@@ -35,6 +35,7 @@ class AiPromptServiceTest {
                 LocalDateTime.of(2026, 12, 15, 10, 36)
         );
     }
+
     @Test
     void shouldBuildSystemPromptWithRequiredInstructions() {
 
@@ -91,6 +92,7 @@ class AiPromptServiceTest {
                 "Do not classify a test as flaky based on consecutive failures alone"
         ));
     }
+
     @Test
     void shouldIncludeFailedTestInformationInUserPrompt() {
 
@@ -112,6 +114,7 @@ class AiPromptServiceTest {
         ));
         assertTrue(result.contains("Intentional Bill Payment failure"));
     }
+
     @Test
     void shouldIncludeTestHistoryInUserPrompt() {
 
@@ -139,6 +142,7 @@ class AiPromptServiceTest {
         assertTrue(result.contains("Status: PASSED"));
         assertTrue(result.contains("2026-12-15T09:50"));
     }
+
     @Test
     void shouldIncludeRelevantSourceCodeInUserPrompt() {
 
@@ -178,6 +182,33 @@ class AiPromptServiceTest {
         assertTrue(result.contains("throw new Error('Intentional failure');"));
         assertTrue(result.contains("await this.sendPaymentButton.click();"));
     }
+
+    @Test
+    void shouldMaskDoubleQuotedValuesInFeatureFiles() {
+
+        // Arrange
+        AiTestContextDto testContext = createTestContext();
+
+        AiSourceCodeDto feature = new AiSourceCodeDto(
+                "BillPay.feature",
+                "features/BillPay.feature",
+                "abc123",
+                0,
+                "When I pay \"125.50\" to \"Example Payee\"",
+                null
+        );
+
+        // Act
+        String result = aiPromptService.buildUserPrompt(
+                testContext, List.of(), List.of(feature)
+        );
+
+        // Assert
+        assertTrue(result.contains("When I pay \"[REDACTED]\" to \"[REDACTED]\""));
+        assertFalse(result.contains("125.50"));
+        assertFalse(result.contains("Example Payee"));
+    }
+
     @Test
     void shouldHandleMissingHistoryAndSourceCode() {
 
@@ -190,10 +221,16 @@ class AiPromptServiceTest {
         );
 
         // Assert
+        assertTrue(result.contains("Previous executions provided: 0\n"));
+        assertTrue(result.contains("Failed executions: 0\n"));
+        assertTrue(result.contains("Passed executions: 0\n"));
+        assertTrue(result.contains("Other executions: 0\n"));
+
         assertTrue(result.contains("No previous test results available."));
         assertTrue(result.contains("No source code available."));
         assertFalse(result.contains("null"));
     }
+
     @Test
     void shouldExcludeStackTraceFromUserPrompt() {
 
@@ -210,6 +247,7 @@ class AiPromptServiceTest {
         assertFalse(result.contains("C:\\Users\\test"));
         assertFalse(result.contains("BillPayStepDefinition.js:57:11"));
     }
+
     @Test
     void shouldRequestStructuredJsonResponse() {
 
@@ -235,6 +273,7 @@ class AiPromptServiceTest {
 
         assertTrue(result.contains("Do not include a confidence score"));
     }
+
     @Test
     void shouldIncludeInstructionsForMissingInformation() {
 
@@ -312,6 +351,7 @@ class AiPromptServiceTest {
         assertTrue(result.contains("Passed executions: 1\n"));
         assertTrue(result.contains("Other executions: 1\n"));
     }
+
     @Test
     void shouldExcludeCurrentExecutionFromHistoricalStatistics() {
 
@@ -343,24 +383,5 @@ class AiPromptServiceTest {
         assertTrue(result.contains(
                 "The current test execution is excluded from these statistics."
         ));
-    }
-    @Test
-    void shouldReturnZeroStatisticsWhenNoHistoryExists() {
-
-        // Arrange
-        AiTestContextDto testContext = createTestContext();
-
-        // Act
-        String result = aiPromptService.buildUserPrompt(
-                testContext, List.of(), List.of()
-        );
-
-        // Assert
-        assertTrue(result.contains("Previous executions provided: 0\n"));
-        assertTrue(result.contains("Failed executions: 0\n"));
-        assertTrue(result.contains("Passed executions: 0\n"));
-        assertTrue(result.contains("Other executions: 0\n"));
-
-        assertTrue(result.contains("No previous test results available."));
     }
 }

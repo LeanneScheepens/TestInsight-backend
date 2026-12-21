@@ -16,6 +16,29 @@ public class AiAnalysisMapper {
         this.objectMapper = objectMapper;
     }
 
+
+    /**
+     *Combines the stored analysis and database information
+     * into the response returned to the frontend.
+     */
+    public AiAnalysisResponseDto toResponseDto(
+            AiAnalysisEntity entity) {
+
+        AiGeneratedAnalysisDto analysis =
+                fromJson(entity.getAnalysis());
+
+        return new AiAnalysisResponseDto(
+                entity.getTestResultEntity().getId(),
+                analysis.failureSummary(),
+                analysis.possibleCauses(),
+                analysis.supportingEvidence(),
+                analysis.relevantTestHistory(),
+                analysis.uncertainty(),
+                entity.getModelName(),
+                entity.getCreatedAt()
+        );
+    }
+
     // Converts the generated analysis into JSON for database storage.
     public String toJson(AiGeneratedAnalysisDto analysis) {
 
@@ -49,23 +72,5 @@ public class AiAnalysisMapper {
         }
     }
 
-    // Combines the stored analysis and database information
-    // into the response returned to the frontend.
-    public AiAnalysisResponseDto toResponseDto(
-            AiAnalysisEntity entity) {
 
-        AiGeneratedAnalysisDto analysis =
-                fromJson(entity.getAnalysis());
-
-        return new AiAnalysisResponseDto(
-                entity.getTestResultEntity().getId(),
-                analysis.failureSummary(),
-                analysis.possibleCauses(),
-                analysis.supportingEvidence(),
-                analysis.relevantTestHistory(),
-                analysis.uncertainty(),
-                entity.getModelName(),
-                entity.getCreatedAt()
-        );
-    }
 }
