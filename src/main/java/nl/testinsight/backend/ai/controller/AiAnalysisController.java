@@ -54,8 +54,8 @@ public class AiAnalysisController {
             Integer testResultId) {
 
         return aiAnalysisService.getExistingAnalysis(testResultId)
-                .map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.noContent().build());
+                .map(ResponseEntity::ok) // Returns HTTP 200 with the existing analysis
+                .orElseGet(() -> ResponseEntity.noContent().build()); // Returns HTTP 204 if no analysis is available
     }
 
     // Generates a new analysis after confirmation or reuses an existing one.

@@ -68,7 +68,11 @@ public class AiPromptService {
             """;
     }
 
-    // Builds the user prompt using the failed test result, previous test executions and relevant source code.
+    /**
+     * Builds the user prompt using the failed test result,
+     * previous test executions, historical statistics
+     * and relevant source code.
+     */
     public String buildUserPrompt(
             AiTestContextDto testContext,
             List<AiTestHistoryDto> history,
@@ -111,25 +115,25 @@ public class AiPromptService {
         // Add previous executions of the same test.
         prompt.append("TEST EXECUTION HISTORY\n");
 
-// Calculate the number of previous executions.
+       // Calculate the number of previous executions.
         int totalPreviousExecutions = history.size();
 
-// Count previous failed executions.
+        // Count previous failed executions.
         long failedExecutions = history.stream()
                 .filter(result -> "FAILED".equals(result.status()))
                 .count();
 
-// Count previous passed executions.
+        // Count previous passed executions.
         long passedExecutions = history.stream()
                 .filter(result -> "PASSED".equals(result.status()))
                 .count();
 
-// Count executions with other statuses.
+        // Count executions with other statuses.
         long otherExecutions = totalPreviousExecutions
                 - failedExecutions
                 - passedExecutions;
 
-// Provide the calculated statistics to the AI model.
+        // Provide the calculated statistics to the AI model.
         prompt.append("Previous executions provided: ")
                 .append(totalPreviousExecutions)
                 .append("\n");
