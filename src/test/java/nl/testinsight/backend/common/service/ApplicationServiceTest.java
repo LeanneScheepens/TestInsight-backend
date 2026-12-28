@@ -1,9 +1,8 @@
 package nl.testinsight.backend.common.service;
 
-import com.fasterxml.jackson.annotation.JacksonInject;
-import jakarta.validation.constraints.Null;
-import nl.testinsight.backend.common.entity.ApplicationEntity;
-import nl.testinsight.backend.common.repository.ApplicationRepository;
+import nl.testinsight.backend.common.core.entity.ApplicationEntity;
+import nl.testinsight.backend.common.core.repository.ApplicationRepository;
+import nl.testinsight.backend.common.core.service.ApplicationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

@@ -1,11 +1,11 @@
 package nl.testinsight.backend.source.playwright;
 
-import nl.testinsight.backend.common.dto.ImportResponseDto;
-import nl.testinsight.backend.common.dto.TestDataDto;
-import nl.testinsight.backend.common.model.TestResultImportService;
-import nl.testinsight.backend.common.service.TestResultService;
+import nl.testinsight.backend.common.core.dto.ImportResponseDto;
+import nl.testinsight.backend.common.core.dto.TestDataDto;
+import nl.testinsight.backend.common.core.model.TestResultImportService;
+import nl.testinsight.backend.common.core.service.TestResultService;
 import nl.testinsight.backend.source.playwright.dto.PlaywrightReportDto;
-import nl.testinsight.backend.common.SourceType;
+import nl.testinsight.backend.common.core.SourceType;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
