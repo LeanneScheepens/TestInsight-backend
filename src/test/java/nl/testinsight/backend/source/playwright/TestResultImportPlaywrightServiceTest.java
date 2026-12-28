@@ -1,8 +1,8 @@
 package nl.testinsight.backend.source.playwright;
 
-import nl.testinsight.backend.common.SourceType;
-import nl.testinsight.backend.common.dto.TestDataDto;
-import nl.testinsight.backend.common.service.TestResultService;
+import nl.testinsight.backend.common.core.SourceType;
+import nl.testinsight.backend.common.core.dto.TestDataDto;
+import nl.testinsight.backend.common.core.service.TestResultService;
 import nl.testinsight.backend.source.playwright.dto.PlaywrightReportDto;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

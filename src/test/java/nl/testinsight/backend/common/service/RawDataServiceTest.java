@@ -1,16 +1,14 @@
 package nl.testinsight.backend.common.service;
 
-import nl.testinsight.backend.common.entity.TestRawDataEntity;
-import nl.testinsight.backend.common.repository.RawDataRepository;
+import nl.testinsight.backend.common.core.entity.TestRawDataEntity;
+import nl.testinsight.backend.common.core.repository.RawDataRepository;
+import nl.testinsight.backend.common.core.service.RawDataService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.verification.VerificationMode;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
-import java.util.Properties;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;

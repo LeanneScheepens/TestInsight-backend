@@ -1,13 +1,17 @@
 package nl.testinsight.backend.common.service;
 
 
-import nl.testinsight.backend.common.dto.*;
-import nl.testinsight.backend.common.entity.ApplicationEntity;
-import nl.testinsight.backend.common.entity.TestCaseEntity;
-import nl.testinsight.backend.common.entity.TestRawDataEntity;
-import nl.testinsight.backend.common.entity.TestResultEntity;
-import nl.testinsight.backend.common.mapper.TestResultMapper;
-import nl.testinsight.backend.common.repository.TestResultRepository;
+import nl.testinsight.backend.common.core.dto.*;
+import nl.testinsight.backend.common.core.entity.ApplicationEntity;
+import nl.testinsight.backend.common.core.entity.TestCaseEntity;
+import nl.testinsight.backend.common.core.entity.TestRawDataEntity;
+import nl.testinsight.backend.common.core.entity.TestResultEntity;
+import nl.testinsight.backend.common.core.mapper.TestResultMapper;
+import nl.testinsight.backend.common.core.repository.TestResultRepository;
+import nl.testinsight.backend.common.core.service.ApplicationService;
+import nl.testinsight.backend.common.core.service.RawDataService;
+import nl.testinsight.backend.common.core.service.TestCaseService;
+import nl.testinsight.backend.common.core.service.TestResultService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -19,6 +23,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDate;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import static org.mockito.ArgumentMatchers.any;
@@ -523,67 +528,69 @@ class TestResultServiceTest {
 
         verify(testResultRepository).findDateRange(applicationId);
     }
-
     @Test
-    void shouldReturnNotPassedRatesForSelectedApplicationAndDateRange() {
+    void shouldReturnTestStatusChangesForSelectedApplicationAndDateRange() {
         // Arrange
         Long applicationId = 42L;
-        LocalDate from = LocalDate.of(2026, 12, 1);
-        LocalDate to = LocalDate.of(2026, 12, 6);
-        List<NotPassedRateDto> expectedRates = List.of(mock(NotPassedRateDto.class));
+        OffsetDateTime from = OffsetDateTime.parse("2026-12-01T00:00:00Z");
+        OffsetDateTime to = OffsetDateTime.parse("2026-12-06T00:00:00Z");
 
-        when(testResultRepository.notPassedRates(applicationId, from, to))
-                .thenReturn(expectedRates);
+        List<TestStatusChangesDto> expectedResults =
+                List.of(mock(TestStatusChangesDto.class));
+
+        when(testResultRepository.testStatusChanges(applicationId, from, to))
+                .thenReturn(expectedResults);
 
         // Act
-        List<NotPassedRateDto> actualRates =
-                testResultService.getNotPassedRates(applicationId, from, to);
+        List<TestStatusChangesDto> actualResults =
+                testResultService.getTestStatusChanges(applicationId, from, to);
 
         // Assert
-        assertEquals(expectedRates, actualRates);
-        verify(testResultRepository).notPassedRates(applicationId, from, to);
+        assertEquals(expectedResults, actualResults);
+        verify(testResultRepository).testStatusChanges(applicationId, from, to);
     }
 
     @Test
-    void shouldReturnNotPassedRatesWhenNoFiltersAreProvided() {
+    void shouldReturnTestStatusChangesWhenNoFiltersAreProvided() {
         // Arrange
-        List<NotPassedRateDto> expectedRates = List.of(mock(NotPassedRateDto.class));
+        List<TestStatusChangesDto> expectedResults =
+                List.of(mock(TestStatusChangesDto.class));
 
-        when(testResultRepository.notPassedRates(null, null, null))
-                .thenReturn(expectedRates);
+        when(testResultRepository.testStatusChanges(null, null, null))
+                .thenReturn(expectedResults);
 
         // Act
-        List<NotPassedRateDto> actualRates =
-                testResultService.getNotPassedRates(null, null, null);
+        List<TestStatusChangesDto> actualResults =
+                testResultService.getTestStatusChanges(null, null, null);
 
         // Assert
-        assertEquals(expectedRates, actualRates);
-        verify(testResultRepository).notPassedRates(null, null, null);
+        assertEquals(expectedResults, actualResults);
+        verify(testResultRepository).testStatusChanges(null, null, null);
     }
 
     @Test
-    void shouldReturnEmptyListWhenNoNotPassedRatesAreFound() {
+    void shouldReturnEmptyListWhenNoTestStatusChangesAreFound() {
         // Arrange
         Long applicationId = 42L;
-        LocalDate from = LocalDate.of(2026, 12, 1);
-        LocalDate to = LocalDate.of(2026, 12, 6);
+        OffsetDateTime from = OffsetDateTime.parse("2026-12-01T00:00:00Z");
+        OffsetDateTime to = OffsetDateTime.parse("2026-12-06T00:00:00Z");
 
-        when(testResultRepository.notPassedRates(applicationId, from, to))
+        when(testResultRepository.testStatusChanges(applicationId, from, to))
                 .thenReturn(List.of());
 
         // Act
-        List<NotPassedRateDto> actualRates =
-                testResultService.getNotPassedRates(applicationId, from, to);
+        List<TestStatusChangesDto> actualResults =
+                testResultService.getTestStatusChanges(applicationId, from, to);
 
         // Assert
-        assertTrue(actualRates.isEmpty());
-        verify(testResultRepository).notPassedRates(applicationId, from, to);
+        assertTrue(actualResults.isEmpty());
+        verify(testResultRepository).testStatusChanges(applicationId, from, to);
     }
 
     @Test
-    void shouldPropagateExceptionWhenNotPassedRatesQueryFails() {
+    void shouldPropagateExceptionWhenTestStatusChangesQueryFails() {
         // Arrange
-        when(testResultRepository.notPassedRates(null, null, null))
+        when(testResultRepository.testStatusChanges(null, null, null))
                 .thenThrow(new DataAccessResourceFailureException(
                         "Database connection failed"
                 ));
@@ -591,9 +598,10 @@ class TestResultServiceTest {
         // Act & Assert
         assertThrows(
                 DataAccessResourceFailureException.class,
-                () -> testResultService.getNotPassedRates(null, null, null)
+                () -> testResultService.getTestStatusChanges(null, null, null)
         );
-        verify(testResultRepository).notPassedRates(null, null, null);
+
+        verify(testResultRepository).testStatusChanges(null, null, null);
     }
 
     @Test

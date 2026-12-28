@@ -1,11 +1,12 @@
 package nl.testinsight.backend.common.service;
 
-import nl.testinsight.backend.common.dto.TestDataDto;
-import nl.testinsight.backend.common.entity.ApplicationEntity;
-import nl.testinsight.backend.common.entity.TestCaseEntity;
-import nl.testinsight.backend.common.entity.TestRawDataEntity;
-import nl.testinsight.backend.common.mapper.TestCaseMapper;
-import nl.testinsight.backend.common.repository.TestCaseRepository;
+import nl.testinsight.backend.common.core.dto.TestDataDto;
+import nl.testinsight.backend.common.core.entity.ApplicationEntity;
+import nl.testinsight.backend.common.core.entity.TestCaseEntity;
+import nl.testinsight.backend.common.core.entity.TestRawDataEntity;
+import nl.testinsight.backend.common.core.mapper.TestCaseMapper;
+import nl.testinsight.backend.common.core.repository.TestCaseRepository;
+import nl.testinsight.backend.common.core.service.TestCaseService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
