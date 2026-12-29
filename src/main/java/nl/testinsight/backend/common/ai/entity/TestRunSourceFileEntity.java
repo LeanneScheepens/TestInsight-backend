@@ -39,6 +39,9 @@ public class TestRunSourceFileEntity {
     @Column(name = "file_hash", nullable = false, length = 64)
     private String fileHash;
 
+    @Column(name = "commit_hash", length = 64)
+    private String commitHash;
+
     public TestRunSourceFileEntity() {
     }
 }

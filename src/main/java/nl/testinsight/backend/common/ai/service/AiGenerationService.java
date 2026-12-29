@@ -165,7 +165,12 @@ public class AiGenerationService {
 
         // Check whether both lists contain valid text.
         validateTextArray(json.get("possibleCauses"));
-        validateTextArray(json.get("supportingEvidence"));
+
+        if ("failureSummary".equals(summaryField)) {
+            validateEvidenceArray(json.get("supportingEvidence"));
+        } else {
+            validateTextArray(json.get("supportingEvidence"));
+        }
 
         // These fields may contain text or null.
         validateOptionalText(json.get("relevantTestHistory"));
@@ -178,6 +183,60 @@ public class AiGenerationService {
             throw new AiGenerationException(
                     "AI model did not explain the missing cause"
             );
+        }
+    }
+
+    private void validateEvidenceArray(JsonNode array) {
+
+        if (!array.isArray()) {
+            throw new AiGenerationException(
+                    "AI model returned an invalid evidence list"
+            );
+        }
+
+        for (JsonNode item : array) {
+
+            if (!item.isObject()
+                    || item.size() != 4
+                    || !item.has("description")
+                    || !item.has("sourceReference")
+                    || !item.has("startLine")
+                    || !item.has("endLine")
+                    || !isValidText(item.get("description"))) {
+
+                throw new AiGenerationException(
+                        "AI model returned invalid supporting evidence"
+                );
+            }
+
+            JsonNode reference = item.get("sourceReference");
+
+            if (!reference.isNull()
+                    && (!reference.isString()
+                    || !reference.stringValue().matches("SOURCE_[1-9][0-9]*"))) {
+
+                throw new AiGenerationException(
+                        "AI model returned an invalid source reference"
+                );
+            }
+            JsonNode startLine = item.get("startLine");
+            JsonNode endLine = item.get("endLine");
+
+            if (!startLine.isNull() || !endLine.isNull()) {
+
+                if (reference.isNull()
+                        || !startLine.isIntegralNumber()
+                        || !endLine.isIntegralNumber()
+                        || !startLine.canConvertToInt()
+                        || !endLine.canConvertToInt()
+                        || startLine.intValue() < 1
+                        || endLine.intValue() < startLine.intValue()) {
+
+                    throw new AiGenerationException(
+                            "AI model returned an invalid source line range"
+                    );
+                }
+            }
         }
     }
 

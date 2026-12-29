@@ -15,7 +15,7 @@ public record AiAnalysisResponseDto(
 
         List<String> possibleCauses,
 
-        List<String> supportingEvidence,
+        List<AiEvidenceDto> supportingEvidence,
 
         String relevantTestHistory,
 

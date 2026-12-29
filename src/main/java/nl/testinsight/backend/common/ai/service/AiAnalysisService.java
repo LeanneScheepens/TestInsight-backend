@@ -1,10 +1,6 @@
 package nl.testinsight.backend.common.ai.service;
 
-import nl.testinsight.backend.common.ai.dto.AiAnalysisResponseDto;
-import nl.testinsight.backend.common.ai.dto.AiGeneratedAnalysisDto;
-import nl.testinsight.backend.common.ai.dto.AiSourceCodeDto;
-import nl.testinsight.backend.common.ai.dto.AiTestContextDto;
-import nl.testinsight.backend.common.ai.dto.AiTestHistoryDto;
+import nl.testinsight.backend.common.ai.dto.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -25,6 +21,7 @@ public class AiAnalysisService {
     private final AiAnalysisStorageService aiAnalysisStorageService;
     private final AiPromptService aiPromptService;
     private final AiGenerationService aiGenerationService;
+    private final AiEvidenceService aiEvidenceService;
 
     private final AiAnalysisRequestCoordinator<Integer, AiAnalysisResponseDto>
             requestCoordinator = new AiAnalysisRequestCoordinator<>();
@@ -34,13 +31,15 @@ public class AiAnalysisService {
             SourceCodeRetrievalService sourceCodeRetrievalService,
             AiAnalysisStorageService aiAnalysisStorageService,
             AiPromptService aiPromptService,
-            AiGenerationService aiGenerationService
+            AiGenerationService aiGenerationService,
+            AiEvidenceService aiEvidenceService
     ) {
         this.aiTestContextService = aiTestContextService;
         this.sourceCodeRetrievalService = sourceCodeRetrievalService;
         this.aiAnalysisStorageService = aiAnalysisStorageService;
         this.aiPromptService = aiPromptService;
         this.aiGenerationService = aiGenerationService;
+        this.aiEvidenceService = aiEvidenceService;
     }
 
     /**
@@ -124,9 +123,16 @@ public class AiAnalysisService {
                         userPrompt
                 );
 
+        List<AiEvidenceDto> resolvedEvidence =
+                aiEvidenceService.resolveEvidence(
+                        analysis.supportingEvidence(),
+                        sourceCode
+                );
+
         return aiAnalysisStorageService.saveAnalysis(
                 testResultId,
-                analysis
+                analysis,
+                resolvedEvidence
         );
     }
 }

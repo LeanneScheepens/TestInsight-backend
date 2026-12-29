@@ -2,6 +2,7 @@ package nl.testinsight.backend.common.ai.service;
 
 import jakarta.persistence.EntityManager;
 import nl.testinsight.backend.common.ai.dto.AiAnalysisResponseDto;
+import nl.testinsight.backend.common.ai.dto.AiEvidenceDto;
 import nl.testinsight.backend.common.ai.dto.AiGeneratedAnalysisDto;
 import nl.testinsight.backend.common.ai.entity.AiAnalysisEntity;
 import nl.testinsight.backend.common.ai.mapper.AiAnalysisMapper;
@@ -11,6 +12,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -56,7 +58,8 @@ public class AiAnalysisStorageService {
     @Transactional
     public AiAnalysisResponseDto saveAnalysis(
             Integer testResultId,
-            AiGeneratedAnalysisDto analysis
+            AiGeneratedAnalysisDto analysis,
+            List<AiEvidenceDto> resolveEvidence
     ) {
         // Get a reference to the existing test result.
         TestResultEntity testResult = entityManager.getReference(
@@ -67,7 +70,9 @@ public class AiAnalysisStorageService {
         AiAnalysisEntity aiAnalysis = new AiAnalysisEntity();
 
         aiAnalysis.setTestResultEntity(testResult);
-        aiAnalysis.setAnalysis(aiAnalysisMapper.toJson(analysis));
+        aiAnalysis.setAnalysis(
+                aiAnalysisMapper.toJson(analysis, resolveEvidence)
+        );
         aiAnalysis.setModelName(modelName);
 
         AiAnalysisEntity savedAnalysis =

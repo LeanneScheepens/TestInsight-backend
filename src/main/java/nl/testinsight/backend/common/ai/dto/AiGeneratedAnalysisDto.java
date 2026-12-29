@@ -11,7 +11,7 @@ public record AiGeneratedAnalysisDto(
 
         List<String> possibleCauses,
 
-        List<String> supportingEvidence,
+        List<AiGeneratedEvidenceDto> supportingEvidence,
 
         String relevantTestHistory,
 
