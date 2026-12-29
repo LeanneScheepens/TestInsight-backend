@@ -25,4 +25,8 @@ public class ApplicationEntity {
     public ApplicationEntity(String name) {
         this.name = name;
     }
+
+    @Column(name = "repository_url")
+    private String repositoryUrl;
+
 }

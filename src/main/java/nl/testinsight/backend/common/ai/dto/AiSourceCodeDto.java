@@ -8,7 +8,11 @@ public record AiSourceCodeDto(
         String fileHash,
         Integer chunkIndex,
         String content,
-        Double similarityScore
+        Double similarityScore,
+        String repositoryUrl,
+        String commitHash,
+        Integer startLine,
+        Integer endLine
 
 ) {
 }

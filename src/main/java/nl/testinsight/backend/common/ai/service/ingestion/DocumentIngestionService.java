@@ -61,22 +61,28 @@ public class DocumentIngestionService {
     public void importSourceCode(
             String applicationName,
             MultipartFile file,
-            UUID runId
+            UUID runId,
+            String repositoryUrl,
+            String commitHash
     ) throws IOException {
 
         if (file.isEmpty()) {
             throw new IllegalArgumentException("Uploaded file is empty");
         }
 
+        if (commitHash != null && !commitHash.matches("[a-fA-F0-9]{40}")) {
+            throw new IllegalArgumentException("Invalid Git commit hash");
+        }
+
         ApplicationEntity application =
-                applicationService.getApplication(applicationName);
+                applicationService.getApplicationAndSaveRepositoryUrlIfAbsent(repositoryUrl,applicationName);
 
         Path temporaryFile = Files.createTempFile("sourcecode-", ".zip");
 
         try {
             file.transferTo(temporaryFile);
 
-            ingestSourceZip(temporaryFile, application, runId);
+            ingestSourceZip(temporaryFile, application, runId, commitHash);
 
         } finally {
             Files.deleteIfExists(temporaryFile);
@@ -89,7 +95,8 @@ public class DocumentIngestionService {
     private void ingestSourceZip(
             Path zipFilePath,
             ApplicationEntity application,
-            UUID runId
+            UUID runId,
+            String commitHash
     ) throws IOException {
 
         testRunSourceFileService.validateTestRun(runId, application.getId());
@@ -103,7 +110,7 @@ public class DocumentIngestionService {
             String normalizedPath = sourceFileService.normalizeFilePath(filePath);
 
             testRunSourceFileService.linkSourceFileToTestRun(
-                    runId, application, normalizedPath, fileHash
+                    runId, application, normalizedPath, fileHash, commitHash
             );
         });
     }

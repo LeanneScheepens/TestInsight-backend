@@ -77,7 +77,13 @@ public class SourceCodeImportController {
             UUID runId,
 
             @RequestParam("file")
-            MultipartFile file
+            MultipartFile file,
+
+            @RequestParam("repositoryUrl")
+            String repositoryUrl,
+
+            @RequestParam(value = "commitHash", required = false)
+            String commitHash
 
     ) throws IOException {
 
@@ -85,7 +91,7 @@ public class SourceCodeImportController {
                 applicationName, runId);
 
         documentIngestionService.importSourceCode(
-                applicationName, file, runId
+                applicationName, file, runId, repositoryUrl, commitHash
         );
 
         logger.info("Source code import completed for application: {} and run: {}",

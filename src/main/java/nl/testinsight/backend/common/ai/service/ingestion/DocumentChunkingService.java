@@ -42,6 +42,37 @@ public class DocumentChunkingService {
 
         Document document = new Document(content, metadata);
 
-        return splitter.apply(List.of(document));
+        List<Document> chunks = splitter.apply(List.of(document));
+
+        int searchFrom = 0;
+
+        for (Document chunk : chunks) {
+            String chunkContent = chunk.getText();
+
+            int startIndex = content.indexOf(chunkContent, searchFrom);
+
+            if (startIndex == -1) {
+                break;
+            }
+            int startLine = 1 + (int) content.substring(0, startIndex)
+                    .chars()
+                    .filter(c -> c == '\n')
+                    .count();
+
+            int endLine = startLine + (int) chunkContent.chars()
+                    .filter(c -> c == '\n')
+                    .count();
+
+            chunk.getMetadata().put("startLine", startLine);
+            chunk.getMetadata().put("endLine", endLine);
+
+            System.out.println("File: " + filePath
+                    + " | Start line: " + startLine
+                    + " | End line: " + endLine);
+
+            searchFrom = startIndex + chunkContent.length();
+        }
+
+        return chunks;
     }
 }

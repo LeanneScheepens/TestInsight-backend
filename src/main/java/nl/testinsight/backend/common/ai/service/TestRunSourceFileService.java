@@ -6,6 +6,7 @@ import nl.testinsight.backend.common.core.entity.ApplicationEntity;
 import nl.testinsight.backend.common.core.repository.TestResultRepository;
 import org.springframework.stereotype.Service;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -53,7 +54,8 @@ public class TestRunSourceFileService {
             UUID runId,
             ApplicationEntity application,
             String filePath,
-            String fileHash
+            String fileHash,
+            String commitHash
     ) {
         Optional<TestRunSourceFileEntity> existingLink =
                 testRunSourceFileRepository
@@ -62,7 +64,7 @@ public class TestRunSourceFileService {
                         );
 
         if (existingLink.isPresent()) {
-            validateFileVersion(existingLink.get(), fileHash);
+            validateFileVersion(existingLink.get(), fileHash, commitHash);
             return;
         }
 
@@ -72,6 +74,7 @@ public class TestRunSourceFileService {
         sourceFile.setApplicationEntity(application);
         sourceFile.setFilePath(filePath);
         sourceFile.setFileHash(fileHash);
+        sourceFile.setCommitHash(commitHash);
 
         testRunSourceFileRepository.save(sourceFile);
     }
@@ -82,11 +85,17 @@ public class TestRunSourceFileService {
      */
     private void validateFileVersion(
             TestRunSourceFileEntity existingLink,
-            String fileHash
+            String fileHash,
+            String commitHash
     ) {
         if (!existingLink.getFileHash().equals(fileHash)) {
             throw new IllegalArgumentException(
                     "A different file version is already linked to this test run"
+            );
+        }
+        if (!Objects.equals(existingLink.getCommitHash(), commitHash)) {
+            throw new IllegalArgumentException(
+                    "A different commit is already linked to this test run"
             );
         }
     }

@@ -23,8 +23,14 @@ public interface SourceCodeRetrievalRepository extends Repository<TestResultEnti
                    tsf.file_hash AS "fileHash",
                    CAST(vs.metadata ->> 'chunk_index' AS INTEGER) AS "chunkIndex",
                    vs.content AS "content",
-                   1 - (vs.embedding <=> CAST(:embedding AS vector)) AS "similarityScore"
+                   1 - (vs.embedding <=> CAST(:embedding AS vector)) AS "similarityScore",
+                   a.repository_url AS "repositoryUrl",
+                   tsf.commit_hash AS "commitHash",
+                   CAST(vs.metadata ->> 'startLine' AS INTEGER) AS "startLine",
+                   CAST(vs.metadata ->> 'endLine' AS INTEGER) AS "endLine"
             FROM test_run_source_file tsf
+            JOIN application a
+              ON a.id = tsf.application_id
             JOIN vector_store vs
               ON vs.metadata ->> 'applicationId' = CAST(tsf.application_id AS TEXT)
              AND vs.metadata ->> 'filePath' = tsf.file_path
@@ -54,8 +60,14 @@ public interface SourceCodeRetrievalRepository extends Repository<TestResultEnti
                    tsf.file_hash AS "fileHash",
                    CAST(vs.metadata ->> 'chunk_index' AS INTEGER) AS "chunkIndex",
                    vs.content AS "content",
-                   CAST(NULL AS DOUBLE PRECISION) AS "similarityScore"
+                   CAST(NULL AS DOUBLE PRECISION) AS "similarityScore",
+                   a.repository_url AS "repositoryUrl",
+                   tsf.commit_hash AS "commitHash",
+                   CAST(vs.metadata ->> 'startLine' AS INTEGER) AS "startLine",
+                   CAST(vs.metadata ->> 'endLine' AS INTEGER) AS "endLine"
             FROM test_run_source_file tsf
+            JOIN application a
+              ON a.id = tsf.application_id
             JOIN vector_store vs
               ON vs.metadata ->> 'applicationId' = CAST(tsf.application_id AS TEXT)
              AND vs.metadata ->> 'filePath' = tsf.file_path
