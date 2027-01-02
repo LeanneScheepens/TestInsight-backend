@@ -8,7 +8,6 @@ import nl.testinsight.backend.common.core.service.TestResultService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -33,9 +32,9 @@ public class TestResultController {
     public List<TestStatusCountDto> getLatestTestResultsStatus(
             @RequestParam(name = "applicationId", required = false) Long applicationId,
             @RequestParam ( name = "from", required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime from,
             @RequestParam(name = "to", required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime to)
     {
         return testResultService.getLatestTestResultsWithStatus(applicationId, from, to);
     }
@@ -52,9 +51,9 @@ public class TestResultController {
     public List<TestStatusTrendDto> getStatusTrendResults(
             @RequestParam (name = "applicationId", required = false) Long applicationId,
             @RequestParam ( name = "from", required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime from,
             @RequestParam(name = "to", required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime to)
     {
         return testResultService.getStatusTrendResultsWithExecutionDate(applicationId, from, to);
     }
@@ -81,9 +80,9 @@ public class TestResultController {
     public List<TestOverviewDto> getLatestTestResults(
             @RequestParam(name = "applicationId", required = false) Long applicationId,
             @RequestParam ( name = "from", required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime from,
             @RequestParam(name = "to", required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime to)
     {
         return testResultService.getLatestTestResultsWithHistory(applicationId, from, to);
     }
