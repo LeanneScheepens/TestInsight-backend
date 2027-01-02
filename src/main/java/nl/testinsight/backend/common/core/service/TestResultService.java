@@ -11,7 +11,6 @@ import nl.testinsight.backend.common.core.repository.TestResultRepository;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 
-import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -74,20 +73,24 @@ public class TestResultService {
     }
 
 
-    public List<TestStatusCountDto> getLatestTestResultsWithStatus(Long applicationId, LocalDate from, LocalDate to) {
+    public List<TestStatusCountDto> getLatestTestResultsWithStatus(
+            Long applicationId, OffsetDateTime from, OffsetDateTime to) {
         return testResultRepository.countLatestTestResultsWithStatus(applicationId, from, to);
     }
 
-    public List<TestStatusTrendDto> getStatusTrendResultsWithExecutionDate(Long applicationId, LocalDate from, LocalDate to) {
+    public List<TestStatusTrendDto> getStatusTrendResultsWithExecutionDate(
+            Long applicationId, OffsetDateTime from, OffsetDateTime to) {
         return testResultRepository.findTestStatusTrend(applicationId, from, to);
     }
 
+    public List<TestOverviewDto> getLatestTestResultsWithHistory(
+            Long applicationId, OffsetDateTime from, OffsetDateTime to) {
+        return testResultRepository.findLatestTestResultsWithHistory(applicationId, from, to);
+    }
     public List<TestDetailDto> getTestDetailsById(Long testResultId) {
         return testResultRepository.findDetailsById(testResultId);
     }
-    public List<TestOverviewDto> getLatestTestResultsWithHistory(Long applicationId, LocalDate from, LocalDate to) {
-        return testResultRepository.findLatestTestResultsWithHistory(applicationId, from, to);
-    }
+
     public List<ApplicationDisplayerDto> getAllApplications() {
         return testResultRepository.findAllApplications();
     }

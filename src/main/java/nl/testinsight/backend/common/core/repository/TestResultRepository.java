@@ -28,85 +28,103 @@ public interface TestResultRepository extends JpaRepository<TestResultEntity, Lo
                        ON testResult.test_case_id = testCase.id
                    WHERE (CAST(:applicationId AS bigint) IS NULL
                        OR testCase.application_id = :applicationId)
-                        AND (CAST(:fromDate AS date) IS NULL
-                             OR testResult.executed_at >= (
-                                 CAST(CAST(:fromDate AS date) AS timestamp)
-                                 AT TIME ZONE 'Europe/Amsterdam'
-                                 AT TIME ZONE 'UTC'
-                             ))
-                        AND (CAST(:toDate AS date) IS NULL
-                             OR testResult.executed_at < (
-                                 CAST(CAST(:toDate AS date) + 1 AS timestamp)
-                                 AT TIME ZONE 'Europe/Amsterdam'
-                                 AT TIME ZONE 'UTC'
-                             ))
+                        AND (CAST(:fromDate AS timestamptz) IS NULL
+                                    OR testResult.executed_at >= (
+                                        CAST(:fromDate AS timestamptz) AT TIME ZONE 'UTC'
+                                    ))
+                               AND (CAST(:toDate AS timestamptz) IS NULL
+                                    OR testResult.executed_at < (
+                                        CAST(:toDate AS timestamptz) AT TIME ZONE 'UTC'
+                                    ))
                 ) AS ranked_test_results
                 WHERE row_number = 1
                 GROUP BY status;
     """, nativeQuery = true)
-    List<TestStatusCountDto> countLatestTestResultsWithStatus(@Param("applicationId") Long applicationId,
-                                                              @Param("fromDate") java.time.LocalDate from,
-                                                              @Param("toDate") java.time.LocalDate to);
+    List<TestStatusCountDto> countLatestTestResultsWithStatus(
+            @Param("applicationId") Long applicationId,
+            @Param("fromDate") OffsetDateTime from,
+            @Param("toDate") OffsetDateTime to
+    );
 
     @Query(value = """
-        WITH date_filter AS (
-            SELECT
-                CAST(:fromDate AS date) AS from_date,
-                COALESCE(
-                    CAST(:toDate AS date),
-                    CAST(CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Amsterdam' AS date)
-                ) AS to_date
-        ),
-        days AS (
-            SELECT
-                CAST(series.day AS date) AS day,
-                date_filter.from_date
-            FROM date_filter
-            CROSS JOIN LATERAL generate_series(
-                CAST(COALESCE(date_filter.from_date, date_filter.to_date - 29) AS timestamp),
-                CAST(date_filter.to_date AS timestamp),
-                INTERVAL '1 day'
-            ) AS series(day)
-        ),
-        ranked_test_results AS (
-            SELECT
-                days.day,
-                testResult.status,
-                ROW_NUMBER() OVER (
-                    PARTITION BY days.day, testResult.test_case_id
-                    ORDER BY testResult.executed_at DESC, testResult.id DESC
-                ) AS row_number
-            FROM days
-            JOIN public.test_result testResult
-                          ON testResult.executed_at < (
-                              CAST(days.day + 1 AS timestamp)
-                              AT TIME ZONE 'Europe/Amsterdam'
-                              AT TIME ZONE 'UTC'
-                          )
-                          AND (days.from_date IS NULL
-                              OR testResult.executed_at >= (
-                                  CAST(days.from_date AS timestamp)
-                                  AT TIME ZONE 'Europe/Amsterdam'
-                                  AT TIME ZONE 'UTC'
-                              ))
-            JOIN public.test_case testCase
-                ON testCase.id = testResult.test_case_id
-            WHERE (CAST(:applicationId AS bigint) IS NULL
-                   OR testCase.application_id = :applicationId)
-        )
+    WITH date_filter AS (
         SELECT
-            status,
-            COUNT(*) AS count,
-            day AS date
-        FROM ranked_test_results
-        WHERE row_number = 1
-        GROUP BY day, status
-        ORDER BY day ASC, status ASC
-        """, nativeQuery = true)
+            CAST(:fromDate AS timestamptz)
+                AT TIME ZONE 'UTC' AS from_timestamp,
+            COALESCE(
+                CAST(:toDate AS timestamptz),
+                CURRENT_TIMESTAMP
+            ) AT TIME ZONE 'UTC' AS to_timestamp
+    ),
+    aggregation_interval AS (
+        SELECT
+            from_timestamp,
+            to_timestamp,
+            CASE
+                WHEN to_timestamp - from_timestamp <= INTERVAL '1 hour'
+                    THEN INTERVAL '1 minute'
+                WHEN to_timestamp - from_timestamp <= INTERVAL '6 hours'
+                    THEN INTERVAL '5 minutes'
+                WHEN to_timestamp - from_timestamp <= INTERVAL '24 hours'
+                    THEN INTERVAL '15 minutes'
+                ELSE INTERVAL '1 day'
+            END AS bucket_interval
+        FROM date_filter
+    ),
+    time_buckets AS (
+        SELECT
+            series.bucket_start,
+            LEAST(
+                series.bucket_start + ai.bucket_interval,
+                ai.to_timestamp
+            ) AS bucket_end,
+            ai.from_timestamp
+        FROM aggregation_interval ai
+        CROSS JOIN LATERAL generate_series(
+            COALESCE(
+                ai.from_timestamp,
+                DATE_TRUNC('day', ai.to_timestamp) - INTERVAL '29 days'
+            ),
+            ai.to_timestamp,
+            ai.bucket_interval
+        ) AS series(bucket_start)
+        WHERE series.bucket_start < ai.to_timestamp
+    ),
+    ranked_test_results AS (
+        SELECT
+            buckets.bucket_end,
+            testResult.status,
+            ROW_NUMBER() OVER (
+                PARTITION BY buckets.bucket_end, testResult.test_case_id
+                ORDER BY testResult.executed_at DESC, testResult.id DESC
+            ) AS row_number
+        FROM time_buckets buckets
+        JOIN public.test_result testResult
+            ON testResult.executed_at < buckets.bucket_end
+            AND (
+                buckets.from_timestamp IS NULL
+                OR testResult.executed_at >= buckets.from_timestamp
+            )
+        JOIN public.test_case testCase
+            ON testCase.id = testResult.test_case_id
+        WHERE (
+            CAST(:applicationId AS bigint) IS NULL
+            OR testCase.application_id = :applicationId
+        )
+    )
+    SELECT
+        status,
+        COUNT(*) AS count,
+        bucket_end AS "executedAt"
+    FROM ranked_test_results
+    WHERE row_number = 1
+    GROUP BY bucket_end, status
+    ORDER BY bucket_end ASC, status ASC
+    """, nativeQuery = true)
     List<TestStatusTrendDto> findTestStatusTrend(
             @Param("applicationId") Long applicationId,
-            @Param("fromDate") LocalDate from,
-            @Param("toDate") LocalDate to
+            @Param("fromDate") OffsetDateTime from,
+            @Param("toDate") OffsetDateTime to
     );
 
     @Query (value = """
@@ -163,18 +181,14 @@ public interface TestResultRepository extends JpaRepository<TestResultEntity, Lo
             JOIN application ON testCase.application_id = application.id
             WHERE (CAST(:applicationId AS bigint) IS NULL
                    OR testCase.application_id = :applicationId)
-              AND (CAST(:fromDate AS date) IS NULL
-                          OR testResult.executed_at >= (
-                              CAST(CAST(:fromDate AS date) AS timestamp)
-                              AT TIME ZONE 'Europe/Amsterdam'
-                              AT TIME ZONE 'UTC'
-                          ))
-                     AND (CAST(:toDate AS date) IS NULL
-                          OR testResult.executed_at < (
-                              CAST(CAST(:toDate AS date) + 1 AS timestamp)
-                              AT TIME ZONE 'Europe/Amsterdam'
-                              AT TIME ZONE 'UTC'
-                          ))
+            AND (CAST(:fromDate AS timestamptz) IS NULL
+                                 OR testResult.executed_at >= (
+                                     CAST(:fromDate AS timestamptz) AT TIME ZONE 'UTC'
+                                 ))
+                            AND (CAST(:toDate AS timestamptz) IS NULL
+                                 OR testResult.executed_at < (
+                                     CAST(:toDate AS timestamptz) AT TIME ZONE 'UTC'
+                                 ))
         )
         SELECT
             test_name AS "testName",
@@ -192,8 +206,8 @@ public interface TestResultRepository extends JpaRepository<TestResultEntity, Lo
         """, nativeQuery = true)
     List<TestOverviewDto> findLatestTestResultsWithHistory(
             @Param("applicationId") Long applicationId,
-            @Param("fromDate") LocalDate from,
-            @Param("toDate") LocalDate to
+            @Param("fromDate") OffsetDateTime from,
+            @Param("toDate") OffsetDateTime to
     );
 
 
